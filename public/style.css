@@ -51,6 +51,13 @@ h1 {
   font-size: 72pt;
 }
 
+/* Pattaya letters lean past their boxes. Widen each box so color changes
+   repaint the whole letter; the negative margin keeps spacing unchanged. */
+#primary-text h1 span {
+  padding: 0 0.15em;
+  margin: 0 -0.15em;
+}
+
 span {
   transition: color 3s;
 }
