@@ -1,4 +1,15 @@
 ---
+import { fonts } from "../data/fonts.js";
+
+// Declaring a font doesn't download it; the browser only fetches the one
+// the heading actually uses.
+const fontFaces = fonts
+	.map(
+		({ name, file }) =>
+			`@font-face{font-family:"${name}";font-style:normal;font-weight:400;font-display:block;src:url("/fonts/${file}") format("woff2")}`,
+	)
+	.join("");
+const fontNames = fonts.map(({ name }) => name);
 ---
 
 <html lang="en">
@@ -8,6 +19,12 @@
 		<meta http-equiv="X-UA-Compatible" content="IE=edge" />
 		<meta name="viewport" content="width=device-width" />
 		<meta name="generator" content={Astro.generator} />
+		<style is:inline set:html={fontFaces}></style>
+		<script is:inline define:vars={{ fontNames }}>
+			// Pick the heading font before the page paints so it never flashes.
+			const name = fontNames[Math.floor(Math.random() * fontNames.length)];
+			document.documentElement.style.setProperty("--heading-font", `"${name}"`);
+		</script>
 		<link rel="stylesheet" href="/style.css" />
 		<script src="/script.js" defer></script>
 		<link rel="stylesheet" href="/fontawesome/css/all.min.css" />

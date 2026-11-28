@@ -1,11 +1,6 @@
+/* The heading font is picked at random on each load: see src/data/fonts.js
+   and the inline script in src/pages/index.astro. */
 
-@font-face {
-  font-family: "Pattaya";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/pattaya-latin-400.woff2") format("woff2");
-}
 /* Center #primary-text vertically and horizontally */
 #primary-text {
   position: absolute;
@@ -47,8 +42,10 @@ body {
 }
 
 h1 {
-  font-family: "Pattaya", sans-serif;
+  font-family: var(--heading-font, "Pattaya"), sans-serif;
   font-size: 72pt;
+  /* These fonts ship one weight; the h1 default of bold would be faked. */
+  font-weight: 400;
 }
 
 /* Pattaya letters lean past their boxes. Widen each box so color changes

@@ -18,6 +18,42 @@ function textEffect() {
     spanny.classList.add(classNames[i % classNames.length]);
     container.appendChild(spanny);
   }
+  fitHeading(container);
+  // Re-fit once the randomly chosen font has loaded, and when the window changes.
+  document.fonts.addEventListener("loadingdone", () => fitHeading(container));
+  document.fonts.ready.then(() => fitHeading(container));
+  window.addEventListener("resize", () => fitHeading(container));
+}
+
+// Wide fonts can make a single word ("Martin!") wider than a phone screen.
+// Shrink the heading just enough that its longest word fits.
+function fitHeading(heading) {
+  const sideMargin = 16;
+  heading.style.fontSize = "";
+  const baseSize = parseFloat(getComputedStyle(heading).fontSize);
+  const spans = [...heading.children];
+  let longest = 0;
+  let wordStart = null;
+  spans.forEach((span, i) => {
+    const isSpace = span.textContent === " ";
+    if (!isSpace && wordStart === null) wordStart = span;
+    const endsWord = isSpace || i === spans.length - 1;
+    if (endsWord && wordStart) {
+      const last = isSpace ? spans[i - 1] : span;
+      // Each letter box is padded by 0.15em on both sides; leave that out.
+      const width =
+        last.getBoundingClientRect().right -
+        wordStart.getBoundingClientRect().left -
+        0.3 * baseSize;
+      longest = Math.max(longest, width);
+      wordStart = null;
+    }
+  });
+  // clientWidth, not innerWidth: phones widen innerWidth when content overflows.
+  const available = document.documentElement.clientWidth - sideMargin * 2;
+  if (longest > available) {
+    heading.style.fontSize = `${(baseSize * available) / longest}px`;
+  }
 }
 
 function darkMode() {
