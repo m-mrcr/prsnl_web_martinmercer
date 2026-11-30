@@ -6,6 +6,12 @@
       "runtimeExecutable": "python3",
       "runtimeArgs": ["-m", "http.server", "4325", "--bind", "127.0.0.1", "--directory", "sketches/christmas"],
       "port": 4325
+    },
+    {
+      "name": "site",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--", "--port", "4326", "--host", "127.0.0.1"],
+      "port": 4326
     }
   ]
 }

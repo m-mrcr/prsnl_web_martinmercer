@@ -1,0 +1,76 @@
+---
+import { getCollection, render } from "astro:content";
+
+const heading = "2026 Christmas List";
+const lists = await Promise.all(
+	(await getCollection("wishlists"))
+		.sort((a, b) => a.data.order - b.data.order || a.data.title.localeCompare(b.data.title))
+		.map(async (list) => ({ title: list.data.title, Wishes: (await render(list)).Content })),
+);
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex" />
+		<meta name="color-scheme" content="light" />
+		<meta name="generator" content={Astro.generator} />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<title>{heading} | Martin Mercer</title>
+	</head>
+	<body>
+		<!-- The garland is drawn in here, behind and around the words. -->
+		<div class="stage" aria-hidden="true">
+			<svg></svg><canvas hidden></canvas>
+			<div class="shoots"></div>
+			<div class="pieces"></div>
+			<div class="critters"></div>
+			<div class="motes"></div>
+		</div>
+		<main>
+			{
+				lists.map(({ title, Wishes }, i) => (
+					<section>
+						{/* The page's heading sits inside the first list's frame of garland. */}
+						{i === 0 && <h1>{heading}</h1>}
+						<h2>{title}</h2>
+						<Wishes />
+					</section>
+				))
+			}
+		</main>
+		<script>
+			import "../scripts/garland.js";
+		</script>
+	</body>
+</html>
+
+<style is:global>
+	@font-face { font-family: Hand; src: url(/fonts/just-me-again-down-here-latin-400.woff2) format("woff2"); font-display: swap }
+	html, body { margin: 0; background: #f5eddc; color: #1c1713; }
+	body { font: 27px/1.35 Hand, cursive; min-height: 100vh; }
+	body.serif { font: 19px/1.55 Georgia, serif; }
+	svg { position: absolute; top: 0; left: 0; pointer-events: none; }
+	.stage { position: absolute; top: 0; left: 0; width: 100%; overflow: hidden; pointer-events: none; }
+	.stage canvas { position: absolute; top: 0; left: 0; }
+	.stage svg { overflow: visible; }
+	/* each living thing is repainted on its own */
+	.pieces svg, .shoots svg, .critters svg, .motes svg { will-change: transform; }
+	.hole { position: absolute; width: 92px; height: 78px; overflow: hidden; }
+	main { position: relative; margin: 0 auto; width: var(--list, 340px); padding-bottom: 150px; overflow-wrap: anywhere; }
+	section + section { margin-top: var(--gap, 300px); }
+	h1, h2 { margin: 0 0 .35em; color: #b8261f; font-weight: 400; font-size: 1.75em; text-align: center; line-height: 1.1; }
+	/* shrinks on phones so "Christmas List" stays on one line */
+	h1 { margin-bottom: .55em; font-size: min(2.3em, 13.5vw); text-wrap: balance; }
+	section ul { margin: 0; padding: 0; list-style: none; }
+	section li { padding: .22em 0 .22em 1.3em; text-indent: -1.3em; line-height: 1.15; }
+	section li::before { content: "✦"; display: inline-block; width: 1.3em; text-indent: 0; color: #b8261f; font-size: .7em; }
+	/* size, color and notes sit quietly under each name */
+	section li em { display: block; width: fit-content; text-indent: 0; font-style: normal; font-size: .8em; line-height: 1.25; color: #5f5045; }
+	/* a blank line between wishes in a file shouldn't change how they look */
+	section li p { display: contents; }
+	section > p { margin: .4em 0; text-align: center; }
+	main a { color: inherit; text-decoration: underline; text-decoration-color: #b8261f; text-decoration-thickness: 1px; text-underline-offset: .16em; }
+	main a:hover, main a:focus-visible { color: #b8261f; }
+</style>
