@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- Every toy on one sheet, large, for checking the drawings. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Toy box</title>
+<link rel="icon" href="data:,">
+<style> body { margin: 0; background: #f5eddc; font: 14px Georgia, serif; } iframe { display: none } </style>
+<iframe src="grow.html?lists=1&moments=0&frills=0" title="source"></iframe>
+<svg id="sheet" width="1100" height="1060"></svg>
+<script>
+const names = ['horn', 'trumpet', 'drum', 'jackbox', 'train', 'parcel', 'mitten', 'lollipop', 'ginger', 'skates', 'yoyo', 'pinwheel', 'spinner', 'bobbles', 'teddy', 'bells', 'cardinal', 'candyCane', 'stocking', 'card'];
+document.querySelector('iframe').addEventListener('load', () => setTimeout(() => {
+  const page = document.querySelector('iframe').contentWindow;
+  const out = page.eval(`(() => {
+    marks = []; clips = 9000; R = rng(5); s = 1;
+    ${JSON.stringify(names)}.forEach((name, i) => {
+      const x = 110 + (i % 5) * 220, y = 130 + Math.floor(i / 5) * 265;
+      jitterAt(x, y);
+      keepOut = [];
+      const draw = eval(name);
+      placed([x, y], 1.8, 0, () => draw(name === 'parcel' ? 0 : 0));
+      marks.push('<text x="' + x + '" y="' + (y + 125) + '" text-anchor="middle" fill="#1c1713">' + name + '</text>');
+    });
+    return marks.join('');
+  })()`);
+  document.querySelector('#sheet').innerHTML = out;
+}, 1500));
+</script>
+</html>

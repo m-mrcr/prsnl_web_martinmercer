@@ -1,0 +1,1171 @@
+<!doctype html>
+<!-- Stage 2, growth: the approved garland (ink.html) winds down through several lists.
+     The lists below are made-up samples. Adding a wish regrows the vine.
+     ?seed=2 regrows it. ?lists=1 shows one list. ?tendrils=0 hides the per-wish tendrils.
+     The vine meanders and bunches, frills grow into the open space, and little moments
+     (a bear, stockings, cards, a bird, candy canes, bells) are tucked in. ?moments=0 and
+     ?frills=0 turn those off.
+     The space-filling idea follows kevinraymond/florilegium (MIT); this code is our own. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Christmas lists</title>
+<link rel="icon" href="data:,">
+<style>
+  @font-face { font-family: Hand; src: url(just-me-again-down-here-latin-400.woff2) format("woff2"); font-display: swap }
+  html, body { margin: 0; background: #f5eddc; color: #1c1713; }
+  body { font: 27px/1.35 Hand, cursive; min-height: 100vh; }
+  body.serif { font: 19px/1.55 Georgia, serif; }
+  svg { position: absolute; top: 0; left: 0; pointer-events: none; }
+  main { position: relative; margin: 0 auto; width: var(--list, 340px); padding-bottom: 150px; }
+  section + section { margin-top: var(--gap, 300px); }
+  h1, h2 { margin: 0 0 .35em; color: #b8261f; font-weight: 400; font-size: 1.75em; text-align: center; line-height: 1.1; }
+  ul { margin: 0; padding: 0; list-style: none; }
+  li { padding: .18em 0 .18em 1.3em; text-indent: -1.3em; }
+  li::before { content: "✦"; display: inline-block; width: 1.3em; text-indent: 0; color: #b8261f; font-size: .7em; }
+</style>
+<svg aria-hidden="true"></svg>
+<main>
+  <section>
+    <h1>For the house</h1>
+    <ul>
+      <li>Wool socks, the thick kind</li>
+      <li>A good fountain pen</li>
+      <li>Film for the old camera</li>
+      <li>Anything with a bell on it</li>
+      <li>A cast iron pan</li>
+      <li>Tea in a handsome tin</li>
+    </ul>
+  </section>
+  <section>
+    <h2>For the studio</h2>
+    <ul>
+      <li>A big roll of kraft paper</li>
+      <li>Waterproof black ink</li>
+      <li>A brass ruler</li>
+    </ul>
+  </section>
+  <section>
+    <h2>Little things</h2>
+    <ul>
+      <li>Oranges</li>
+      <li>A tin whistle</li>
+      <li>Beeswax candles</li>
+      <li>Seed packets</li>
+      <li>A paper atlas</li>
+      <li>Wool mittens</li>
+      <li>Peppermint</li>
+      <li>A pocket notebook</li>
+      <li>One very good pencil</li>
+    </ul>
+  </section>
+</main>
+<script>
+const svg = document.querySelector('svg'), main = document.querySelector('main');
+const params = new URLSearchParams(location.search);
+if (params.get('font') === 'serif') document.body.classList.add('serif');
+if (+params.get('lists') > 0) [...main.querySelectorAll('section')].slice(+params.get('lists')).forEach(e => e.remove());
+const SEED = +params.get('seed') || 1;
+// How the cedar grows. amount: how often; size: along the swag; fine: how finely feathered;
+// lace: share of extra-delicate fronds; trail: length off the loose ends.
+// The default is the chosen blend; ?cedar=bold, lacy or trailing show the takes it came from.
+const CEDAR = {
+  bold: { amount: 1.5, size: 1.22, fine: .92, trail: 1.1 },
+  lacy: { amount: 1.15, size: 1.05, fine: 1.45, trail: 1.1 },
+  trailing: { amount: .7, size: .95, fine: 1.15, trail: 1.65 },
+}[params.get('cedar')] || { amount: 1.38, size: 1.18, fine: .95, lace: .2, trail: 1.4 };
+const THICK = +params.get('thick') || 1;
+const TAU = Math.PI * 2;
+const INK = '#1c1713', CREAM = '#fbf5e6', RED = '#bd2c25', DEEP = '#7d1b17', GOLD = '#d3a548';
+// Holly in rich spruce greens, set off by pale pastel sage.
+const HOLLY = ['#34542f', '#46693c', '#58795a'], PASTELS = ['#c3d6bb', '#d7e2c9', '#aec7ae'];
+const PALE_HOLLY = params.get('holly') !== 'veins';   // ?holly=veins drops the pale leaves behind
+// Soft body color under the pen work, from the deepest foliage to the front.
+const TONES = [['#8fa283', '#718a66'], ['#4d6b3c', '#7c9468'], ['#cfdcb8', '#b3c79c', '#97ae82']];
+const MASS = '#455c37', BARK = '#4a3123';
+const PEN = '#233019';   // a green-black pen, softer than ink on the foliage
+
+let R, W, H, s, T0, keepOut, marks, clips, taken, balls;
+
+// mulberry32: one seed, one garland.
+const rng = a => () => {
+  a = a + 0x6D2B79F5 | 0;
+  let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t ^= t + Math.imul(t ^ t >>> 7, 61 | t);
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+};
+const rr = (a, b) => a + R() * (b - a);
+const pick = list => list[R() * list.length | 0];
+
+// True when a circle stays off the words.
+const clear = (x, y, r = 3) => keepOut.every(box => Math.hypot(
+  Math.max(box.left - x, 0, x - box.right),
+  Math.max(box.top - y, 0, y - box.bottom)) > r);
+const allClear = (points, r) => points.every(([x, y]) => clear(x, y, r));
+
+// Claims a spot for a trimming, so they nestle together without piling up.
+function claim(x, y, r) {
+  if (taken.some(([a, b, c]) => Math.hypot(x - a, y - b) < (r + c) * .78)) return false;
+  taken.push([x, y, r]);
+  return true;
+}
+
+// ---------- drawing in SVG ----------
+
+const n = v => Math.round(v * 10) / 10;
+const xy = ([x, y]) => `${n(x)} ${n(y)}`;
+const add = ([x, y], angle, d) => [x + Math.cos(angle) * d, y + Math.sin(angle) * d];
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+
+function path(d, fill = 'none', stroke, width, extra = '') {
+  marks.push(`<path d="${d}" fill="${fill}"${stroke ? ` stroke="${stroke}" stroke-width="${n(width)}"` : ''}${extra}/>`);
+}
+
+const circle = (x, y, r, fill, stroke, width) =>
+  path(`M${n(x - r)} ${n(y)}a${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0`, fill, stroke, width);
+
+// A pen stroke: thick where the nib lands, fine where it lifts.
+function nib(a, c, b, width) {
+  const angle = Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI / 2;
+  return `M${xy(add(a, angle, width / 2))}Q${xy(add(c, angle, width / 4))} ${xy(b)}Q${xy(add(c, angle, -width / 4))} ${xy(add(a, angle, -width / 2))}Z`;
+}
+
+// A flourish that winds tighter as it goes. Left out entirely if it would meet the words.
+function curl(from, a, len, turn, width, color = INK) {
+  const steps = 30, line = [from];
+  for (let i = 0; i < steps; i++) {
+    a += turn * (.02 + .52 * (i / steps) ** 2);
+    line.push(add(line[i], a, len / steps));
+  }
+  if (!allClear(line)) return;
+  const edge = side => line.map((p, i) => {
+    const q = line[Math.min(steps, i + 1)], o = line[Math.max(0, i - 1)];
+    return add(p, Math.atan2(q[1] - o[1], q[0] - o[0]) + Math.PI / 2, side * width / 2 * (1 - i / steps * .75));
+  });
+  path(`M${[...edge(1), ...edge(-1).reverse()].map(xy).join('L')}Z`, color);
+  return line[steps];
+}
+
+// ---------- branches: all of them grow out of the vine ----------
+
+// A curve that reports both position and direction along its length.
+const curve = (a, b, c, d) => t => {
+  const u = 1 - t;
+  const p = [0, 1].map(i => u * u * u * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t * t * t * d[i]);
+  const q = [0, 1].map(i => u * u * (b[i] - a[i]) + 2 * u * t * (c[i] - b[i]) + t * t * (d[i] - c[i]));
+  return { p, a: Math.atan2(q[1], q[0]) };
+};
+
+// A woody stroke that thins from root to tip.
+function wood(at, from, to, color = BARK) {
+  const left = [], right = [];
+  for (let i = 0; i <= 10; i++) {
+    const { p, a } = at(i / 10), half = (from + (to - from) * i / 10) / 2;
+    left.push(add(p, a + Math.PI / 2, half));
+    right.unshift(add(p, a - Math.PI / 2, half));
+  }
+  path(`M${[...left, ...right].map(xy).join('L')}Z`, color);
+}
+
+// A branch sets off along its parent's direction, then bends outward and sags.
+function sprout(root, heading, side, len, spread) {
+  const out = heading + side * spread;
+  const end = add(add(root, heading, len * .4), out, len * .64);
+  end[1] += len * .1;
+  return curve(root, add(root, heading, len * .36), add(end, out, -len * .3), end);
+}
+
+const roomFor = at => [.25, .5, .75, 1].every(f => clear(...at(f).p, 5));
+
+// Soft needles: each is a plump rounded stroke with a fine pen line over it.
+function bristle(at, len, layer, tone, { gap, long, lean, bend, droop, soft }) {
+  const needles = [];
+  const needle = (root, a, arc, l) => {
+    const tip = add(root, a - arc, l);
+    tip[1] += l * droop;
+    if (clear(...tip, 4)) needles.push([root, add(root, a + arc * .6, l * .55), tip]);
+  };
+  const step = gap * [1.05, 1.15, 1.3][layer] * s / len;
+  for (let f = rr(.03, .1); f < .96; f += step) {
+    for (const side of [-1, 1]) {
+      const { p, a } = at(Math.min(1, f + (side > 0 ? step / 2 : 0)));
+      needle(p, a + side * lean * rr(.8, 1.2), side * bend * rr(.6, 1.3), long * (1 - f * .35) * rr(.82, 1.14));
+    }
+  }
+  const { p, a } = at(1);
+  for (const turn of [-.34, 0, .34]) needle(p, a + turn, turn * bend, long * .7);
+  if (!needles.length) return;
+  const stroke = (drop, color, width) => path(needles.map(([a, c, b]) =>
+    `M${n(a[0])} ${n(a[1] + drop)}Q${n(c[0])} ${n(c[1] + drop)} ${n(b[0])} ${n(b[1] + drop)}`).join(''),
+    'none', color, width * s, ' stroke-linecap="round"');
+  stroke(0, tone, soft);
+  stroke(s, layer ? PEN : '#506845', layer ? 1.05 : .9);
+}
+
+// Sizes follow the garland more than the branch, as on a real tree.
+const reach = (len, share) => Math.min(len * share, T0 * share * .8);
+
+// Pine: long, flowing needles that droop.
+function pine(at, len, layer) {
+  // Darker than its neighbours in front, so the textures stand apart.
+  const tone = layer === 2 ? pick(['#3f5f34', '#5d7d5c', '#6d8447']) : pick(TONES[layer]);
+  bristle(at, len, layer, tone, { gap: 4.8, long: reach(len, .48), lean: .6, bend: .34, droop: .22, soft: layer ? 3.4 : 2.8 });
+  wood(at, 3 * s, .5 * s);
+}
+
+// Fir: a fluffy brush of short needles on side twigs.
+function fir(at, len, layer) {
+  const tone = pick(TONES[layer]), texture = { gap: 5, long: reach(len, .22), lean: .88, bend: .18, droop: .06, soft: layer ? 4.4 : 3.6 };
+  [.18, .42].forEach((f, i) => {
+    const { p, a } = at(f), long = len * .52 * (1 - f * .5);
+    const twig = sprout(p, a, i ? -1 : 1, long, rr(.6, .9));
+    if (!roomFor(twig)) return;
+    bristle(twig, long, layer, tone, texture);
+    wood(twig, 1.6 * s, .4 * s);
+  });
+  bristle(at, len, layer, tone, texture);
+  wood(at, 3 * s, .5 * s);
+}
+
+// Plume: soft, swooping locks, the storybook one.
+function plume(at, len, layer) {
+  const tone = pick(TONES[layer]), swoop = (Math.cos(at(.5).a) >= 0 ? 1 : -1) * rr(.5, .95);
+  const lock = (root, a, l, turn) => {
+    const middle = add(root, a, l * .55), tip = add(middle, a + turn, l * .5);
+    const out = a + turn * .5 - Math.sign(turn) * Math.PI / 2, wide = l * .22;
+    const outer = add(middle, out, wide), inner = add(middle, out, -wide * .12);
+    const from = add(root, out, wide * .2), back = add(root, out, -wide * .2);
+    if (![outer, inner, tip].every(point => clear(...point))) return;
+    path(`M${xy(from)}Q${xy(outer)} ${xy(tip)}Q${xy(inner)} ${xy(back)}Z`, tone, PEN, (layer ? 1.05 : .6) * s);
+    if (layer) path(nib(add(root, a, l * .12), add(middle, out, wide * .36), mix(middle, tip, rr(.35, .7)), 1.6 * s), PEN);
+  };
+  wood(at, 3 * s, .5 * s);
+  for (let i = 0; i < 6; i++) {
+    const f = i / 6 * .72, side = i % 2 ? 1 : -1, { p, a } = at(f);
+    lock(p, a + side * rr(.3, .7) - swoop * .25, len * rr(.42, .58) * (1 - f * .25), swoop * rr(.7, 1.25));
+  }
+  const { p, a } = at(.74);
+  lock(p, a - swoop * .2, len * .56, swoop);
+}
+
+// Cedar: a flat, lacy frond. Branchlets fan forward from the twig, each feathered again.
+function cedar(at, len, color, fine, broad = 1) {
+  let d = '';
+  const sprig = (root, bend, tip, width) => {
+    if (clear(...tip, 3) && clear(...root, 3)) d += nib(root, bend, tip, width * s);
+  };
+  const branchlet = (root, a, side, long) => {
+    const bend = add(root, a + side * .16, long * .55), tip = add(root, a - side * .16, long);
+    const thin = Math.sqrt(fine);
+    sprig(root, bend, tip, 3.8 / thin);
+    for (const f of fine > 1.2 ? [.15, .3, .45, .6, .74] : [.2, .42, .63]) {
+      const from = mix(mix(root, bend, f), mix(bend, tip, f), f), reach = long * .42 * (1 - f * .6);
+      for (const turn of [-1, 1]) {
+        const out = a - side * .16 * f + turn * rr(.55, .75);
+        sprig(from, add(from, out + turn * .12, reach * .55), add(from, out - turn * .14, reach), 3 / thin);
+      }
+    }
+  };
+  let side = R() < .5 ? 1 : -1;
+  for (let f = .08; f < .86; f += rr(6.5, 8.5) * s / len / fine ** .6) {
+    const { p, a } = at(f);
+    side = -side;
+    branchlet(p, a + side * rr(.55, .82), side, len * .46 * broad * (1 - f * .62));
+  }
+  const { p, a } = at(.82);
+  branchlet(p, a, side, len * .26 * broad);
+  if (!d) return;
+  // The pen goes down first, so only the frond's outer edge shows a line.
+  path(d, PEN, PEN, 1.7 * s, ' stroke-linejoin="round"');
+  path(d, color);
+  wood(at, 2.2 * s, .4 * s);
+}
+
+// Lays cedar over the needles, and lets it trail loosely off every open end.
+function trailCedar(lines, T, ends) {
+  const greens = ['#4d6b3c', '#718a66', '#8fa283', '#b3c79c', '#7c9468', '#5d7d5c', '#5f7f6e', '#6d8447', '#39532f'];
+  const lay = (p, turn, len, colors = greens) => {
+    const at = sprout([p.x, p.y], p.a, Math.sign(turn) || 1, len, Math.abs(turn));
+    if (!roomFor(at)) return;
+    const color = pick(colors);
+    // Now and then a finer frond, for a little delicacy.
+    cedar(at, len, color, CEDAR.lace && R() < CEDAR.lace ? 1.45 : CEDAR.fine);
+  };
+  for (const line of lines) {
+    let side = 1;
+    for (let d = line.length * .86; d > T * .3; d -= T * rr(.55, .85) / CEDAR.amount) {
+      const p = line.at(d);
+      side = -side;
+      lay(p, side * rr(.25, .7), Math.max(p.t, T * .6) * rr(.9, 1.25) * CEDAR.size, ['#8fa283', '#b3c79c', '#7c9468', '#718a66', '#9fb7a2', '#5f7f6e', '#6d8447', '#4d6b3c', '#39532f']);
+    }
+  }
+  // Loose ends: the side sprigs and the tails.
+  for (const line of ends)
+    for (const [back, turn, long] of [[.16, -.5, .9], [.1, .45, 1], [.02, .06, 1.15]])
+      lay(line.at(line.length * (1 - back)), turn, T * long * CEDAR.trail);
+}
+
+// One leaf, its edge either smoothly round or sharp like holly.
+function leaf(base, angle, len, wide, fill, spiky, vein = INK) {
+  const at = (x, y) => add(add(base, angle, x), angle + Math.PI / 2, y);
+  const w = u => wide * Math.sin(Math.max(0, Math.min(1, u)) * Math.PI);
+  const edge = [at(0, 0)];
+  let d = `M${xy(edge[0])}`;
+  for (const side of [-1, 1])
+    for (let i = 1; i <= 4; i++) {
+      const t = side < 0 ? i / 4 : 1 - i / 4, mid = side < 0 ? t - .125 : t + .125;
+      const c = at(mid * len, side * w(mid) * (spiky ? .45 : 1.14)), p = at(t * len, side * w(t) * (spiky ? 1.35 : 1));
+      d += `Q${xy(c)} ${xy(p)}`;
+      edge.push(c, p);
+    }
+  if (!allClear(edge)) return;
+  path(d + 'Z', fill, INK, 1.3 * s);
+  let veins = nib(at(0, 0), at(len * .5, wide * .14), at(len * .9, 0), 2 * s);
+  for (let i = 1; i < 5; i++) {
+    const x = i * len / 5.4;
+    for (const side of [-1, 1])
+      veins += nib(at(x, 0), at(x + len * .09, side * wide * .26), at(x + len * .15, side * w(x / len + .12) * .66), 1.2 * s);
+  }
+  path(veins, vein);
+}
+
+// ---------- the line the garland hangs along ----------
+
+function strand(points, thick) {
+  const fine = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const [a, b, c, d] = [-1, 0, 1, 2].map(o => points[Math.max(0, Math.min(points.length - 1, i + o))]);
+    for (let k = 0; k < 40; k++) {
+      const t = k / 40;
+      fine.push([0, 1].map(j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t)));
+    }
+  }
+  fine.push(points[points.length - 1]);
+  const along = [0];
+  for (let i = 1; i < fine.length; i++)
+    along.push(along[i - 1] + Math.hypot(fine[i][0] - fine[i - 1][0], fine[i][1] - fine[i - 1][1]));
+  const length = along[along.length - 1];
+  const at = d => {
+    let i = 1;
+    while (i < fine.length - 1 && along[i] < d) i++;
+    const [x0, y0] = fine[i - 1], [x, y] = fine[i], f = Math.max(0, Math.min(1, d / length));
+    return { x, y, a: Math.atan2(y - y0, x - x0), f, t: thick(f) };
+  };
+  return { length, at, least: 0 };
+}
+
+// One continuous soft mass behind everything, its edge toothed the way the needles run.
+function mass(line, dx, dy, girth, fill, tooth = 1) {
+  const sides = [[], []];
+  for (let d = 0; d <= line.length; d += 9 * s) {
+    const p = line.at(d);
+    [1, -1].forEach((side, i) => {
+      const out = p.a + side * Math.PI / 2;
+      sides[i].push(add([p.x + dx, p.y + dy], out, p.t * girth * .72),
+        add(add([p.x + dx, p.y + dy], out, p.t * girth * (tooth ? rr(1.05, 1.4) : .8)), p.a, 8 * s * tooth));
+    });
+  }
+  const outline = [...sides[0], ...sides[1].reverse()].filter(point => clear(...point));
+  path(`M${outline.map(xy).join('L')}Z`, fill);
+}
+
+// Two stems twisting round each other: the source of every branch.
+function vine(line, T) {
+  for (const phase of [0, Math.PI]) {
+    const left = [], right = [];
+    for (let d = 0; d <= line.length; d += 5 * s) {
+      const p = line.at(d), sway = Math.sin(d / (T * .3) + phase) * T * .055;
+      const point = add([p.x, p.y], p.a + Math.PI / 2, sway), half = (4.6 - 3.4 * d / line.length) * s / 2;
+      if (!clear(...point, 5)) break;
+      left.push(add(point, p.a + Math.PI / 2, half));
+      right.unshift(add(point, p.a - Math.PI / 2, half));
+    }
+    if (left.length > 1) path(`M${[...left, ...right].map(xy).join('L')}Z`, BARK);
+  }
+}
+
+function greenery(lines, layer, gap, size) {
+  for (const line of lines) {
+    let side = 1, texture, patch = 0;
+    // Tip first, so each branch covers where the next one down joins the vine.
+    for (let d = line.length * .97; d > 0;) {
+      const p = line.at(d), body = Math.max(p.t, line.least);
+      side = -side;
+      const len = body * rr(.72, 1.08) * size;
+      const at = sprout([p.x, p.y], p.a, side, len, rr(.3, 1.05));
+      if (patch-- <= 0) {
+        texture = pick([pine, fir, plume].filter(next => next !== texture));
+        patch = 1 + R() * 3 | 0;
+      }
+      if (roomFor(at)) texture(at, len, layer);
+      d -= body * gap * rr(.75, 1.25);
+    }
+  }
+}
+
+// ---------- trimmings ----------
+
+function star(x, y, r, points = 5) {
+  if (!clear(x, y, r * 1.25 + 3)) return;
+  let d = '';
+  for (let i = 0; i < points * 2; i++) {
+    const a = i * Math.PI / points - Math.PI / 2 + rr(-.1, .1);
+    d += (i ? 'L' : 'M') + xy(add([x, y], a, r * (i % 2 ? .36 : rr(.85, 1.25))));
+  }
+  path(d + 'Z', GOLD, INK, 1.1 * s);
+}
+
+function berries(x, y, r, root) {
+  if (!clear(x, y, r * 4.8) || balls.some(([a, b, c]) => Math.hypot(x - a, y - b) < c + r * 2)) return;
+  if (root) stalk(root, [x, y - r * 2.6], 2.4);
+  const bunch = Array.from({ length: 4 + R() * 5 | 0 }, (_, i) => [x + (i % 3 - 1) * r * 1.5 + rr(-2.5, 2.5), y + (i / 3 | 0) * r * 1.35 + rr(-2.5, 2.5), r * rr(.75, 1.15)]);
+  path(bunch.map(([bx, by]) => nib([x, y - r * 2.6], [bx, y - r * 1.4], [bx, by], 2 * s)).join(''), INK);
+  for (const [bx, by, br] of bunch) {
+    circle(bx, by, br, RED, INK, 1.2 * s);
+    path(nib([bx - br * .55, by + br * .05], [bx - br * .55, by - br * .55], [bx, by - br * .62], br * .3), CREAM);
+    circle(bx + br * .28, by + br * .34, br * .16, INK);
+  }
+}
+
+// A stalk joining a trimming to the vine.
+function stalk(root, [x, y], width = 3) {
+  const a = root.a, reach = Math.hypot(x - root.x, y - root.y);
+  wood(curve([root.x, root.y], add([root.x, root.y], a, reach * .5), mix([root.x, root.y], [x, y], .7), [x, y]), width * s, 1.4 * s);
+}
+
+// Holly: the little pop of green.
+function holly(x, y, size, root) {
+  if (!claim(x, y, size * .8)) return;
+  if (root) stalk(root, [x, y]);
+  const start = rr(0, TAU);
+  // Pale leaves peek out between the dark ones. Fixed sizes leave the rest of the garland unmoved.
+  if (PALE_HOLLY)
+    for (let i = 0; i < 3; i++)
+      leaf([x, y], start + (i + .5) * TAU / 3, size * .96, size * .27, PASTELS[i], true, '#6d8a62');
+  for (let i = 0; i < 3; i++)
+    leaf([x, y], start + i * TAU / 3 + rr(-.35, .35), size * rr(.85, 1.15), size * rr(.28, .34), HOLLY[i], true, PASTELS[0]);
+  berries(x, y, size * .13);
+}
+
+function cone(x, y, len, lean, root) {
+  if (!clear(x, y, len * .7) || !claim(x, y, len * .4)) return;
+  if (root) stalk(root, add([x, y], lean - Math.PI / 2, 0));
+  const at = (dx, dy) => add(add([x, y], lean, dx), lean + Math.PI / 2, dy);
+  path(`M${xy(at(0, -len * .52))}C${xy(at(len * .46, -len * .42))} ${xy(at(len * .34, len * .4))} ${xy(at(0, len * .54))}C${xy(at(-len * .34, len * .4))} ${xy(at(-len * .46, -len * .42))} ${xy(at(0, -len * .52))}Z`, '#33261a', INK, 1.4 * s);
+  // Tip first, so each higher row of scales overlaps the one below.
+  for (let row = 5; row >= 0; row--) {
+    const t = row / 5, half = len * .34 * Math.sin(.55 + t * 2.15), yy = (t - .52) * len * .86;
+    const across = Math.max(2, Math.round(half / len * 9));
+    for (let i = 0; i < across; i++) {
+      const u = (i + .5) / across * 2 - 1, h = len * rr(.15, .18) * (1 - Math.abs(u) * .18);
+      const cx = u * half, cy = yy + (1 - u * u) * len * .05, turn = lean - u * .85;
+      const q = (a, b) => xy(add(add(at(cx, cy), turn, a * h), turn + Math.PI / 2, b * h));
+      path(`M${q(-.75, -.35)}C${q(-.8, .45)} ${q(-.25, .75)} ${q(0, 1.2)}C${q(.25, .75)} ${q(.8, .45)} ${q(.75, -.35)}Q${q(0, .1)} ${q(-.75, -.35)}Z`, u < .1 ? '#c3a371' : '#87693f', INK, 1.15 * s);
+      path(`M${q(-.4, .45)}Q${q(-.1, .65)} ${q(0, .98)}`, 'none', '#f0dfba', 1.2 * s);
+    }
+  }
+}
+
+const PAINT = [[RED, CREAM], [CREAM, RED], [RED, CREAM], [CREAM, INK]];
+
+function bauble(x, y, r, style, tie, root) {
+  const tall = style % 7 === 3 ? 1.26 : 1;
+  if (!clear(x, y, r * tall + 5) || !clear(x, y - r * tall - r * .4, 5) || !claim(x, y, r)) return false;
+  if (root) stalk(root, [x, y - r * tall * .8]);
+  if (tie) {
+    path(nib(tie, [x + rr(-12, 12), (tie[1] + y) / 2], [x, y - r * tall - r * .3], 2.2 * s), INK);
+    curl([x, y - r * tall - r * .3], rr(-2.5, -.6), r * 1.6, R() < .5 ? 1 : -1, 1.7 * s);
+  }
+  const [base, mark] = PAINT[style % PAINT.length], top = y - r * tall;
+  const P = (dx, dy) => xy([x + dx * r, y + dy * r]);
+  const body = `M${P(0, -tall)}C${P(.6, -tall)} ${P(1.03, -.5)} ${P(1, .08)}C${P(.97, tall * .68)} ${P(.58, tall)} ${P(0, tall)}C${P(-.58, tall)} ${P(-.98, tall * .66)} ${P(-1, .06)}C${P(-1, -.52)} ${P(-.6, -tall)} ${P(0, -tall)}Z`;
+  const id = 'c' + clips++;
+  marks.push(`<clipPath id="${id}"><path d="${body}"/></clipPath>`);
+  balls.push([x, y, r * tall]);
+  circle(x + r * .18, y + r * .26, r * 1.04, 'rgba(20,12,6,.3)');
+  path(body, base);
+  marks.push(`<g clip-path="url(#${id})">`);
+  const band = (at, dip, width) =>
+    path(`M${P(-1.2, at - dip)}Q${P(0, at + dip * 2)} ${P(1.2, at - dip)}`, 'none', mark, width * r);
+  const kind = style % 7;
+  if (kind === 0) {                    // spiral
+    let d = '';
+    for (let i = 0; i < 90; i++) d += (i ? 'L' : 'M') + xy(add([x - r * .18, y - r * .08], i * .22, r * i / 84));
+    path(d, 'none', mark, r * .13);
+  } else if (kind === 1) {             // wavy stripes
+    for (const o of [-.45, .05, .55]) {
+      let d = '';
+      for (let i = 0; i <= 16; i++) d += (i ? 'L' : 'M') + P(i / 8 - 1, o + Math.sin(i * 1.15) * .1);
+      path(d, 'none', mark, r * .16);
+    }
+  } else if (kind === 2) {             // spots
+    for (let row = -2; row <= 2; row++)
+      for (let col = -2; col <= 2; col++)
+        circle(x + (col + (row & 1) * .5) * r * .55, y + row * r * .48, r * .12, mark);
+  } else if (kind === 3) {             // ribs
+    for (const w of [.33, .93])
+      path(`M${P(0, -tall)}C${P(-w, -.4)} ${P(-w, .6)} ${P(0, tall)}C${P(w, .6)} ${P(w, -.4)} ${P(0, -tall)}`, 'none', mark, r * .09);
+  } else if (kind === 4) {             // belt of stars
+    band(.02, .2, .6);
+    for (let i = -1; i <= 1; i++) star(x + i * r * .56, y + r * (.22 - Math.abs(i) * .12), r * .22);
+  } else if (kind === 5) {             // scalloped bands
+    for (let k = -1; k <= 1; k++) {
+      band(k * .52, .14, k ? .08 : .17);
+      for (let i = -3; i <= 3; i++) circle(x + i * r * .3, y + r * (k * .52 + .34 - Math.abs(i) * .05), r * .06, mark);
+    }
+  } else {                             // zigzags
+    for (const o of [-.3, .34]) {
+      let d = '';
+      for (let i = 0; i <= 8; i++) d += (i ? 'L' : 'M') + P(i / 4 - 1, o + (i % 2 ? .2 : -.08));
+      path(d, 'none', mark, r * .13);
+    }
+  }
+  path(`M${P(1, -.45)}C${P(.75, .75)} ${P(-.15, tall * .95)} ${P(-.85, .6)}L${P(-1, 2)}L${P(1.4, 2)}Z`, 'rgba(35,14,10,.2)');
+  let shade = '';
+  for (let i = 0; i < 5; i++)
+    shade += nib([x + r * .96, y + r * (-.05 + i * .14)], [x + r * .62, y + r * (.4 + i * .16)], [x + r * (.26 - i * .08), y + r * (.58 + i * .16)], 1.6 * s);
+  path(shade, INK, null, 0, ' opacity=".8"');
+  marks.push('</g>');
+  path(body, 'none', INK, 1.8 * s);
+  path(nib([x - r * .68, y + r * .02], [x - r * .72, y - r * .66], [x - r * .08, y - r * tall * .76], r * .17), CREAM);
+  circle(x - r * .62, y + r * .27, r * .065, CREAM);
+  path(`M${P(-.24, .08 - tall)}L${P(-.2, -tall - .24)}Q${P(0, -tall - .32)} ${P(.2, -tall - .24)}L${P(.24, .08 - tall)}Q${P(0, -tall - .06)} ${P(-.24, .08 - tall)}Z`, GOLD, INK, 1.2 * s);
+  circle(x, top - r * .36, r * .1, 'none', INK, 1.3 * s);
+  return true;
+}
+
+function ribbon([x, y], drift, len, wide) {
+  const w = (a, b) => [x + a * drift, y + b * len];
+  const left = [w(-.1, 0), w(-.2, .35), w(.75, .45), w(.55, .72), w(.4, .9), w(.8, .98)];
+  const right = left.map(([px, py], i) => [px + wide * [.5, .7, .8, 1, 1.05, .85][i], py + [0, 0, 0, 3, 4, 10][i]]);
+  if (!allClear([...left, ...right])) return;
+  const notch = mix(left[5], right[5], .5);
+  notch[1] -= wide * .75;
+  const outline = `M${xy(left[0])}C${xy(left[1])} ${xy(left[2])} ${xy(left[3])}C${xy(left[4])} ${xy(left[4])} ${xy(left[5])}L${xy(notch)}L${xy(right[5])}C${xy(right[4])} ${xy(right[4])} ${xy(right[3])}C${xy(right[2])} ${xy(right[1])} ${xy(right[0])}Z`;
+  path(outline, RED, INK, 1.7 * s);
+  path(nib(mix(left[0], right[0], .55), mix(left[1], right[1], .5), mix(left[2], right[2], .3), wide * .3) +
+    nib(mix(left[5], right[5], .22), mix(left[4], right[4], .3), mix(left[3], right[3], .5), wide * .2), DEEP);
+  // A line of gold stitches down one edge.
+  path(`M${xy(mix(left[0], right[0], .18))}C${xy(mix(left[1], right[1], .18))} ${xy(mix(left[2], right[2], .18))} ${xy(mix(left[3], right[3], .18))}C${xy(mix(left[4], right[4], .18))} ${xy(mix(left[4], right[4], .18))} ${xy(mix(left[5], right[5], .18))}`,
+    'none', GOLD, 1.3 * s, ` stroke-dasharray="${n(4 * s)} ${n(3 * s)}"`);
+}
+
+function bow(x, y, k, lean) {
+  ribbon([x - 10 * k, y + 5 * k], -32 * k, 132 * k, 17 * k);
+  ribbon([x + 2 * k, y + 7 * k], 28 * k, 106 * k, 16 * k);
+  // Four floppy loops: two high and wide, two low and short.
+  for (const [side, size, lift] of [[-1, 1, -.24 + lean], [1, .88, -.42 + lean], [-1, .66, .5], [1, .7, .42]]) {
+    const turn = (a, b) => add([x, y], Math.atan2(b, a * side) + lift * side, Math.hypot(a, b) * size * k);
+    const outline = [turn(0, -4), turn(18, -35), turn(72, -44), turn(70, -8), turn(68, 25), turn(28, 24), turn(0, 6)];
+    if (!allClear(outline)) continue;
+    const [a, b, c, d, e, f, g] = outline.map(xy);
+    path(`M${a}C${b} ${c} ${d}C${e} ${f} ${g}Z`, RED, INK, 1.8 * s);
+    path(`M${xy(turn(19, 0))}C${xy(turn(32, -22))} ${xy(turn(58, -27))} ${xy(turn(58, -8))}C${xy(turn(57, 9))} ${xy(turn(35, 11))} ${xy(turn(19, 0))}Z`, DEEP, INK, 1.2 * s);
+    let folds = '';
+    for (const [from, via, to] of [[[4, -4], [10, -17], [28, -26]], [[5, -1], [12, -6], [22, -12]], [[5, 3], [12, 9], [22, 10]], [[4, 6], [15, 17], [34, 18]], [[66, 6], [63, 0], [57, -1]]])
+      folds += nib(turn(...from), turn(...via), turn(...to), 2.6 * k);
+    path(folds, INK);
+    path(nib(turn(26, -29), turn(54, -37), turn(66, -17), 3.6 * k), '#f3b3a0');
+  }
+  circle(x, y + k, 11 * k, RED, INK, 1.8 * s);
+  path([-5, 1, 7].map(o => nib([x + o * k, y - 8 * k], [x + (o + 3) * k, y + k], [x + (o - 1) * k, y + 10 * k], 2.2 * k)).join(''), INK);
+}
+
+// A loose string of beads looping across the front.
+function beads(a, b, sag, r) {
+  const control = [(a.x + b.x) / 2, Math.max(a.y, b.y) + sag];
+  const on = t => mix(mix([a.x, a.y], control, t), mix(control, [b.x, b.y], t), t);
+  const line = Array.from({ length: 41 }, (_, i) => on(i / 40));
+  if (!allClear(line, r * 2)) return;
+  path(`M${line.map(xy).join('L')}`, 'none', INK, 1.1 * s);
+  const count = Math.hypot(b.x - a.x, b.y - a.y) / (r * 2.6) | 0;
+  for (let i = 1; i < count; i++) {
+    const [x, y] = on(i / count);
+    const size = r * (i % 5 ? .88 : 1.35);
+    circle(x, y, size, i % 5 === 0 ? GOLD : i % 2 ? RED : CREAM, INK, 1.1 * s);
+    circle(x - size * .3, y - size * .32, size * .24, CREAM);
+  }
+}
+
+// The page's lettering, one box for each line, with a little breathing room.
+function lettering(element) {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  const left = element.tagName === 'LI' ? element.getBoundingClientRect().left : Infinity;
+  return [...range.getClientRects()].filter(box => box.width > 1).map(box => ({
+    left: Math.min(box.left, left) - 6, right: box.right + 6,
+    top: box.top + scrollY - 3, bottom: box.bottom + scrollY + 3,
+  }));
+}
+
+// Wishes sprout small tendrils, reaching from the nearest side of the garland toward their
+// words with a trinket at the tip. Neighbouring wishes take turns, so it never forms a ladder.
+function tendrils(sides, T) {
+  const items = [...main.querySelectorAll('li')];
+  const points = sides.flatMap(line => Array.from({ length: Math.ceil(line.length / 8) }, (_, i) => line.at(i * 8)));
+  let style = 0, grown = 0, last = -1;
+  const used = { '-1': -9, 1: -9 };   // the latest wish served from each side
+  items.forEach((item, i) => {
+    const box = lettering(item)[0], middle = (box.top + box.bottom) / 2;
+    const near = side => points.filter(p => (p.x - W / 2) * side > 0 && Math.abs(p.y - (middle - T * .22)) < T * .3)
+      .sort((a, b) => Math.abs(a.y - middle + T * .22) - Math.abs(b.y - middle + T * .22))[0];
+    const choices = (i % 2 ? [1, -1] : [-1, 1]).filter(side => near(side) && i - used[side] > 1);
+    for (const side of choices) {
+      const from = near(side), inward = -side, r = T * .1;
+      const edge = side < 0 ? box.left - r * 1.7 : box.right + r * 1.9;
+      // Short enough to stay leafy, and ending at uneven distances from the words.
+      const gap = Math.min((edge - from.x) * inward - T * rr(0, .35), T * rr(1.05, 1.45));
+      if (gap < T * .5) continue;
+      const tip = [from.x + inward * gap, middle + rr(-4, 4)];
+      const at = curve([from.x, from.y], [from.x + inward * gap * .35, from.y - T * .14],
+        [tip[0] - inward * gap * .35, tip[1] + T * .2], tip);
+      if (![.4, .6, .8, 1].every(f => clear(...at(f).p, 3))) continue;
+      cedar(u => at(u * .9), Math.max(T * .7, gap), pick(['#4d6b3c', '#718a66', '#8fa283', '#5f7f6e']), .95);
+      wood(at, 2.8 * s, 1.1 * s);
+      const [x, y] = tip;
+      let kind = R() * (side < 0 ? 3 : 4) | 0;
+      if (kind === last) kind = (kind + 1) % 3;
+      last = kind;
+      style++;
+      if (kind === 0) bauble(x, y, r * rr(1, 1.4), style + i);
+      else if (kind === 3) star(x, y, 8 * s, pick([4, 5, 7]));
+      else if (kind === 2) { holly(x, y, T * .2); berries(x, y, 3.2 * s); }
+      else if (kind === 1) {
+        curl(tip, at(1).a, T * .5, side, 2 * s);
+        for (const [dx, dy] of [[0, 0], [7, 4], [2, 8]]) {
+          if (!clear(x + dx * s, y + dy * s, 5)) continue;
+          circle(x + dx * s, y + dy * s, 3.6 * s, RED, INK, 1.1 * s);
+        }
+      }
+      grown++;
+      used[side] = i;
+      break;
+    }
+  });
+  return grown;
+}
+
+// ---------- the open space: Seussian frills ----------
+
+// A meandering line: it heads off one way, sways, and winds up tight at the end.
+function meander(from, heading, length, sway, curlUp, steps = 48) {
+  const line = [from], phase = rr(0, TAU), waves = rr(1.1, 1.9);
+  for (let i = 0; i < steps; i++) {
+    const t = i / steps;
+    const a = heading + sway * Math.sin(phase + t * waves * Math.PI) * (1 - t) + curlUp * 5.2 * t ** 3;
+    line.push(add(line[i], a, length / steps * (1.15 - .55 * t * t)));
+  }
+  const at = f => {
+    const i = Math.max(0, Math.min(steps - 1, Math.floor(f * steps)));
+    const [x0, y0] = line[i], [x1, y1] = line[i + 1], k = f * steps - i;
+    return { p: [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k], a: Math.atan2(y1 - y0, x1 - x0) };
+  };
+  return { line, at };
+}
+
+// A band along a line, with a width that varies along it.
+function band(line, width, fill, stroke) {
+  const sides = [1, -1].map(side => line.map((p, i) => {
+    const q = line[Math.min(line.length - 1, i + 1)], o = line[Math.max(0, i - 1)];
+    return add(p, Math.atan2(q[1] - o[1], q[0] - o[0]) + Math.PI / 2, side * width(i / (line.length - 1)) / 2);
+  }));
+  path(`M${[...sides[0], ...sides[1].reverse()].map(xy).join('L')}Z`, fill, stroke, 1.4 * s);
+}
+
+function frill(kind, from, target, T) {
+  const heading = Math.atan2(target[1] - from[1], target[0] - from[0]);
+  const reach = Math.hypot(target[0] - from[0], target[1] - from[1]);
+  const turn = R() < .5 ? 1 : -1;
+  for (let tries = 0, scale = 1.25; tries < 4; tries++, scale *= .8) {
+    const curlUp = kind === 1 ? turn * rr(1.1, 1.35) : turn * rr(.7, 1);
+    const { line, at } = meander(from, heading - turn * .35, reach * scale + T * .35, rr(.5, 1), curlUp);
+    if (!allClear(line, 5) || line.some(([x]) => x < 6 || x > W - 6)) continue;
+    if (kind === 0) {                // a ribbon that twists as it goes
+      const twist = rr(0, TAU);
+      band(line, f => T * .12 * (.18 + .82 * Math.abs(Math.cos(twist + f * 10))) * (1 - f * .45), RED, INK);
+      band(line.slice(4, 34), f => T * .035 * Math.max(0, Math.sin(twist + f * 9)), DEEP);
+    } else if (kind === 1) {         // a frond of cedar curling over at its tip
+      cedar(at, reach * scale + T * .35, pick(['#4d6b3c', '#718a66', '#8fa283', '#5f7f6e']), 1.1, .5);
+      curl(line[line.length - 1], at(1).a, T * .45, turn, 2 * s);
+    } else {                         // an ink flourish with its own little curls
+      band(line, f => 3.4 * s * (1 - f * .8), INK);
+      for (const f of [.3, .56]) {
+        const { p, a } = at(f);
+        curl(p, a - turn * 1.2, T * rr(.35, .6) * (1 - f * .4), -turn, 2 * s);
+      }
+      const end = line[line.length - 1];
+      if (R() < .5) star(...end, rr(6, 9) * s, pick([4, 5, 7]));
+      else circle(...end, 4.2 * s, RED, INK, 1.2 * s);
+    }
+    return true;
+  }
+  return false;
+}
+
+// Finds the roomiest spots near the vine and sends a frill out into each.
+function frills(lines, reserved, count, T) {
+  const stems = lines.flatMap(line => Array.from({ length: Math.ceil(line.length / 14) }, (_, i) => line.at(i * 14)));
+  const used = [...reserved];
+  // Each spot is measured once against the vine, the page edges and the words.
+  const spots = Array.from({ length: 520 }, () => [rr(0, W), rr(0, H)]).map(([x, y]) => {
+    let open = Math.min(x, W - x), near = Infinity;
+    for (const p of stems) {
+      const d = Math.hypot(x - p.x, y - p.y);
+      near = Math.min(near, d);
+      open = Math.min(open, d - p.t * .5);
+    }
+    for (const b of keepOut)
+      open = Math.min(open, Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom)));
+    return { x, y, open, near };
+  }).filter(spot => spot.open >= T * .36 && spot.near <= T * 2.1);
+  let grown = 0;
+  for (let tries = 0; grown < count && tries < count * 3; tries++) {
+    let best, most = T * .36;
+    for (const { x, y, open } of spots) {
+      const roomHere = Math.min(open, ...used.map(([a, b, r]) => Math.hypot(x - a, y - b) - r));
+      if (roomHere < T * .36) continue;
+      const score = Math.min(roomHere, T) * rr(.6, 1.2);
+      if (score > most) { most = score; best = [x, y]; }
+    }
+    if (!best) break;
+    const from = stems.reduce((a, b) => Math.hypot(best[0] - a.x, best[1] - a.y) < Math.hypot(best[0] - b.x, best[1] - b.y) ? a : b);
+    if (frill(grown % 3, [from.x, from.y], best, T)) grown++;
+    used.push([...best, T * .75]);
+  }
+  return grown;
+}
+
+// ---------- little moments, each drawn about 100 units tall ----------
+
+const shape = (d, fill, width = 2.4, stroke = INK) => path(d, fill, stroke, width);
+const dot = (x, y, r, fill, width = 0) => circle(x, y, r, fill, width ? INK : undefined, width);
+const placed = ([x, y], scale, tilt, draw, flip = 1) => {
+  marks.push(`<g transform="translate(${n(x)} ${n(y)}) rotate(${n(tilt * 57.3)}) scale(${(scale * flip).toFixed(3)} ${scale.toFixed(3)})">`);
+  draw();
+  marks.push('</g>');
+};
+
+function teddy() {
+  const fur = '#a9713f', pale = '#ead2a6', dark = '#7d4f2b';
+  for (const x of [-24, 24]) {
+    shape(`M${x - 15} 36c0-18 30-18 30 0s-30 20-30 0z`, fur);
+    dot(x, 38, 7.5, pale, 1.6);
+    for (const dx of [-7, 0, 7]) dot(x + dx, 28, 2.4, pale, 1);
+  }
+  shape('M-25 6C-30 40-14 46 0 46S30 40 25 6C22-12-22-12-25 6z', fur);
+  shape('M-14 16C-15 38 15 38 14 16C13 2-13 2-14 16z', pale, 1.6);
+  for (const x of [-1, 1]) shape(`M${x * 17} -6C${x * 40} -2 ${x * 42} 22 ${x * 30} 24S${x * 17} 12 ${x * 13} 4z`, fur);
+  for (const x of [-20, 20]) { dot(x, -45, 11, fur, 2.4); dot(x, -45, 5.5, pale, 1.4); }
+  shape('M-26-25C-26-56 26-56 26-25C26 2-26 2-26-25z', fur);
+  shape('M-13-15C-13-29 13-29 13-15C13-2-13-2-13-15z', pale, 1.6);
+  shape('M-5-21Q0-25 5-21Q3-15 0-15Q-3-15-5-21z', INK, 1);
+  path('M0-15v5M0-10q-5 5-9 0M0-10q5 5 9 0', 'none', INK, 1.8);
+  for (const x of [-10, 10]) { dot(x, -31, 3.4, INK); dot(x - 1.1, -32.2, 1.1, CREAM); }
+  path('M-22-22l-6 2M-21-15l-5 4M22-22l6 2M21-15l5 4M-19 24l-5 5M19 24l5 5M-6-47l-2-6M2-48l1-6', 'none', dark, 1.7);
+  shape('M0 0L-20-8Q-24 2-19 10zM0 0L20-8Q24 2 19 10z', RED);
+  shape('M-5 2L-12 24L-4 20L-1 26L2 4z', DEEP, 1.8);
+  dot(0, 1, 5.5, RED, 2);
+}
+
+function stocking(style) {
+  const [base, mark, patch] = [[RED, CREAM, '#4d6b3c'], [CREAM, RED, RED], ['#4d6b3c', CREAM, RED]][style % 3];
+  const body = 'M-18-36L18-36L17 12C17 22 24 25 35 27C54 31 53 53 32 53C17 53 4 50-6 43C-17 35-19 26-18 13z';
+  if (style % 3 !== 1) {             // a candy cane peeping over the top
+    placed([9, -50], .6, .3, candyCane);
+  } else shape('M-17-46l1-20h19l1 20z', '#4d6b3c');
+  const id = 'c' + clips++;
+  marks.push(`<clipPath id="${id}"><path d="${body}"/></clipPath>`);
+  shape(body, base, 0, undefined);
+  marks.push(`<g clip-path="url(#${id})">`);
+  if (style % 3 === 0) for (const y of [-18, -2, 14]) path(`M-30 ${y}Q0 ${y + 9} 30 ${y}`, 'none', mark, 6);
+  else if (style % 3 === 1) for (let y = -22; y < 50; y += 13) for (let x = -14; x < 44; x += 14) dot(x + (y % 2) * 5, y, 3.2, mark);
+  else for (const y of [-16, 4, 22]) path(`M-24 ${y}l8-7 8 7 8-7 8 7 8-7 8 7 8-7`, 'none', mark, 3.4);
+  dot(-17, 41, 16, patch, 2);
+  dot(49, 41, 15, patch, 2);
+  path('M10-34Q14 4 8 24', 'none', 'rgba(30,12,8,.22)', 9);
+  marks.push('</g>');
+  shape(body, 'none');
+  shape('M-24-52Q0-57 24-52L23-34q-6 9-12 1q-5 9-11 0q-6 9-12 0q-6 8-11-1z', CREAM);
+  path('M-14-44l3 3M-2-46l2 4M11-45l3 3', 'none', INK, 1.5);
+  path('M14-53C26-66 6-72 4-62', 'none', INK, 2.4);
+}
+
+function card(style) {
+  shape('M-31-38Q0-41 31-38L32 38Q0 41-32 38z', CREAM);
+  const sky = ['#cddcd2', '#2f4a5c', '#f1d9a8', '#4d6b3c'][style % 4];
+  shape('M-24-30L24-30L24 30L-24 30z', sky, 1.4);
+  if (style % 4 === 0) {             // a little tree
+    for (const [y, w] of [[2, 12], [12, 17], [22, 21]]) shape(`M0 ${y - 22}L${w} ${y}Q0 ${y + 5} ${-w} ${y}z`, '#39532f', 1.4);
+    for (const [x, y] of [[-6, -2], [7, 8], [-8, 17], [3, 18]]) dot(x, y, 2.4, RED, .8);
+    star(0, -22, 5.5);
+  } else if (style % 4 === 1) {      // a snowy house at night
+    shape('M-24 20Q0 10 24 22L24 30L-24 30z', CREAM, 1.2);
+    shape('M-13 22V2L0-9L13 2V22z', RED, 1.4);
+    shape('M-17 3L0-13L17 3L13 6L0-6L-13 6z', CREAM, 1.2);
+    shape('M-8 6h6v7h-6zM3 6h6v7H3z', GOLD, 1);
+    for (const [x, y] of [[-17, -20], [-4, -24], [13, -18], [18, -4]]) dot(x, y, 1.6, CREAM);
+  } else if (style % 4 === 2) {      // one great bauble
+    path('M0-30V-12', 'none', INK, 1.4);
+    dot(0, 5, 16, RED, 1.8);
+    path('M-15 3Q0 13 15 3M-13 12Q0 21 13 12', 'none', CREAM, 2.6);
+    shape('M-5-13h10v5h-10z', GOLD, 1.2);
+  } else {                           // a snowflake
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3, x = Math.cos(a), y = Math.sin(a);
+      path(`M0 0L${n(x * 20)} ${n(y * 20)}M${n(x * 12)} ${n(y * 12)}l${n(Math.cos(a + .8) * 7)} ${n(Math.sin(a + .8) * 7)}M${n(x * 12)} ${n(y * 12)}l${n(Math.cos(a - .8) * 7)} ${n(Math.sin(a - .8) * 7)}`, 'none', CREAM, 2.2);
+    }
+  }
+  shape('M-4-49h8l-1 18h-6z', '#c99b63', 1.8);   // the wooden peg
+  path('M-4-40h8', 'none', INK, 1.4);
+}
+
+function candyCane() {
+  const d = 'M-12 42L-12-16C-12-44 22-44 22-18L22-11';
+  const round = ' stroke-linecap="round"';
+  path(d, 'none', INK, 15, round);
+  path(d, 'none', CREAM, 10.5, round);
+  path(d, 'none', RED, 10.5, ' stroke-dasharray="7 8"');
+}
+
+function bells() {
+  for (const [x, y, tilt] of [[-16, 8, .35], [15, 14, -.3]])
+    placed([x, y], 1, tilt, () => {
+      shape('M-3-26C-14-24-12 4-24 14Q0 24 24 14C12 4 14-24 3-26Q0-29-3-26z', GOLD);
+      dot(0, 23, 5, GOLD, 2);
+      path('M-17 10Q0 17 17 10', 'none', INK, 1.8);
+      path('M-8-16Q-10-2-15 6', 'none', CREAM, 3);
+    });
+  path('M-14-18Q-4-34 0-40Q6-32 14-12', 'none', INK, 2.2);
+  shape('M0-30L-20-42Q-26-28-20-20zM0-30L20-42Q26-28 20-20z', RED);
+  dot(0, -30, 5, RED, 2);
+}
+
+function cardinal() {
+  path('M-4 24l-3 14M8 24l3 14M-12 38h9M6 38h10', 'none', INK, 2.6);
+  shape('M-22 6L-50 22L-44 28L-16 20z', DEEP);
+  shape('M-24 6C-22 28 22 36 26 8C29-6 24-18 18-22L22-40L8-28C-6-30-12-12-24 6z', RED);
+  shape('M-16 8C-6-4 14 0 12 14C2 24-12 20-24 22z', DEEP, 2);
+  shape('M13-20C22-24 29-16 27-9C20-6 13-10 13-20z', INK, 1);
+  shape('M25-17L40-12L26-7z', GOLD, 1.8);
+  dot(19, -16, 2.6, CREAM);
+  dot(19.6, -16, 1.2, INK);
+}
+
+// Picks a fitting place for each moment: off the words, on the page, not on one another.
+function planMoments(lines, hanging, bowSpots, centres, T) {
+  const stems = lines.flatMap(line => Array.from({ length: Math.ceil(line.length / 10) }, (_, i) => ({ ...line.at(i * 10), line })));
+  const plan = [];
+  const crowd = (x, y) => Math.min(...stems.map(p => Math.hypot(x - p.x, y - p.y) - p.t * .5));
+  // size: height in garland thicknesses. how: hung below the vine, sat in it, or perched on it.
+  const want = (name, size, how, from = stems, drop = [.12, .5]) => {
+    let best, score = -Infinity;
+    const half = T * size * .5;
+    for (const p of from) {
+      const string = how === 'hang' ? rr(...drop) * T : 0;
+      const x = p.x + (how === 'hang' ? rr(-.15, .15) * T : how === 'sit' ? Math.sign(p.x - W / 2) * T * .22 : 0);
+      const y = how === 'hang' ? p.y + p.t * .3 + string + half : how === 'perch' ? p.y - p.t * .36 - half * .75 : p.y;
+      if (x - half * .8 < 4 || x + half * .8 > W - 4 || y - half < 4 || !clear(x, y, half * (how === 'hang' ? 1.35 : .85))) continue;
+      if (plan.some(m => Math.hypot(x - m.x, y - m.y) < (half + m.half) * 1.15)) continue;
+      if ([...bowSpots, ...centres].some(([a, b]) => Math.hypot(x - a, y - b) < half + T * .36)) continue;
+      const open = crowd(x, y);
+      const value = how === 'sit' ? p.t + rr(0, T * .5)
+        : Math.min(open, T * .5) * 2.2 + rr(0, T * .5) + (how === 'perch' && Math.abs(Math.sin(p.a)) < .4 ? T : 0);
+      if (value > score) { score = value; best = { name, x, y, half, how, from: [p.x, p.y], tilt: rr(-.16, .16), style: R() * 12 | 0 }; }
+    }
+    if (best) plan.push(best);
+  };
+  const sides = stems.filter(p => Math.abs(p.x - W / 2) > W * .12);
+  want('teddy', 1.25, 'sit', sides.filter(p => p.y > T * 3));
+  want('bells', .7, 'hang');
+  const hung = stems.filter(p => hanging.includes(p.line));
+  // Stockings gather together, and cards trail along their own stretch.
+  const some = (name, size, count, drop) => {
+    for (let i = 0; i < count; i++) {
+      const last = plan.filter(m => m.name === name).pop();
+      const near = last ? hung.filter(p => Math.hypot(p.x - last.from[0], p.y - last.from[1]) < T * 2.4) : hung;
+      want(name, size, 'hang', near.length ? near : hung, drop);
+    }
+  };
+  some('stocking', .95, 3);
+  some('card', .62, 4, [.3, .85]);
+  want('bird', .6, 'perch');
+  const clearOfBows = stems.filter(p => bowSpots.every(([x, y]) => Math.hypot(p.x - x, p.y - y) > T * .9));
+  for (let i = 0; i < 3; i++) want('cane', .6, 'sit', clearOfBows);
+  return plan;
+}
+
+function drawMoments(plan, T) {
+  let style = 0;
+  for (const m of plan) {
+    const scale = m.half * 2 / 100;
+    if (m.how === 'hang') {
+      const top = [m.x + (m.name === 'stocking' ? 8 * scale : 0), m.y - m.half * (m.name === 'bells' ? .6 : .92)];
+      path(nib(m.from, [m.from[0] + rr(-10, 10), (m.from[1] + top[1]) / 2], top, 2.6 * s), INK);
+      circle(...m.from, 3.2 * s, RED, INK, 1.2 * s);
+    }
+    const draw = { teddy, bells, bird: cardinal, cane: candyCane, stocking: () => stocking(style), card: () => card(style) }[m.name];
+    if (m.name === 'stocking' || m.name === 'card') style++;
+    placed([m.x, m.y], scale, m.name === 'cane' ? rr(-.7, .7) : m.tilt, draw, m.name === 'bird' && m.x > W / 2 ? -1 : 1);
+    if (m.name === 'teddy') {        // greenery over its feet, so it nestles in
+      const toward = Math.sign(W / 2 - m.x) || 1;
+      for (const [dx, lift, turn] of [[-.62, .5, .1], [.55, .56, Math.PI - .1]]) {
+        const at = sprout([m.x + dx * T * .8, m.y + lift * T * .85], turn, dx < 0 ? -1 : 1, T * .8, .35);
+        cedar(at, T * .8, pick(['#4d6b3c', '#718a66', '#5f7f6e']), 1);
+      }
+    }
+  }
+}
+
+function draw() {
+  const start = performance.now();
+  W = document.documentElement.clientWidth;
+  s = Math.max(.64, Math.min(1.1, W / 1100));
+  const T = 90 * s * THICK;   // thickness of the fullest parts
+  document.body.style.setProperty('--list', Math.min(360, W - T * 1.95) + 'px');
+  T0 = T;
+  const top = T * .95, sag = T * .82;
+  main.style.paddingTop = top + sag + T * 1.12 + 'px';
+  main.style.paddingBottom = T * 3 + 'px';
+  main.style.setProperty('--gap', T * 3.6 + 'px');
+  // The main growth stays out of one block per list; tendrils later slip between the lines.
+  keepOut = [...main.querySelectorAll('section')].map(section => {
+    const boxes = [...section.querySelectorAll('h1, h2, li')].flatMap(lettering);
+    return {
+      left: Math.min(...boxes.map(b => b.left)), right: Math.max(...boxes.map(b => b.right)),
+      top: Math.min(...boxes.map(b => b.top)) - 3, bottom: Math.max(...boxes.map(b => b.bottom)) + 3,
+    };
+  });
+  H = Math.max(innerHeight, main.offsetHeight);
+  R = rng(SEED * 977);
+  marks = [];
+  taken = [];
+  balls = [];
+  clips = 0;
+
+  const ax = Math.max(T * .66, Math.min(...keepOut.map(b => b.left)) - T * 1.22), bx = W - ax;
+  const first = keepOut[0], more = keepOut.length > 1, blocks = keepOut.length;
+  // Irregular swells and pinches.
+  const lumpy = (base, swells, neck) => {
+    const p = rr(0, TAU), q = rr(0, TAU);
+    return f => base * (neck + (1 - neck) * Math.abs(Math.cos(f * Math.PI * swells)) ** 1.5)
+      * (1 + .22 * Math.sin(f * 19 + p) + .12 * Math.sin(f * 9 + q));
+  };
+  // Each tail ends in an outward flick; one is longer than the other.
+  const tail = (x, side, length, from = top) => {
+    const swell = lumpy(T, Math.max(1.5, length / (T * 2.6)), .55), at = (dx, f) => [x - side * T * dx, from + length * f];
+    return strand([at(0, 0), at(.24, .32), at(0, .64), at(.28, .9), at(.85, .94)], f => swell(f) * (.96 - .42 * f));
+  };
+  const longer = Math.max(T * 2.6, Math.min(first.bottom - top + T * .2, T * 5.8));
+  // With more lists, the left tail grows on into the winding vine instead.
+  const tails = more ? [tail(bx, -1, longer * .7)] : [tail(ax, 1, longer), tail(bx, -1, longer * .7)];
+  const dip = [W / 2, top + sag];
+  const girth = lumpy(T, 1, .54);
+  const half = (x, f0) => strand([[x, top], mix([x, top + sag * .8], dip, .42), dip], f => girth(f0 + f * .5 * (f0 ? -1 : 1)));
+  const halves = [half(ax, 0), half(bx, 1)];
+  // A sprig sweeps outward from each bow and curls up.
+  const wing = (x, side) => strand([[x, top], [x - side * T * 1.15, top + T * .26], [x - side * T * 2.4, top - T * .18]], f => T * (.82 - .46 * f));
+  const wings = [wing(ax, 1), wing(bx, -1)];
+
+  // The winding vine: down one side of a list, round a bend, across above the next heading,
+  // round another bend and down the other side. Each bow sits halfway round its bend.
+  const bend = T * 1.35, turn = 1 - Math.SQRT1_2;
+  // The point halfway round a bend at height y. inward points toward the words; rise is -1 on
+  // the way into a crossing and 1 on the way out of one.
+  const halfway = (x, y, inward, rise) => [x + inward * bend * turn, y + rise * bend * turn];
+  // How far the vine may stray outward without leaving the page.
+  const room = Math.min(1, ax / (T * 1.8));
+  // A thickness that gathers into a couple of fat bunches at uneven places.
+  const bunched = base => {
+    const wave = lumpy(base, 2, .78);
+    const bunches = [[rr(.14, .42), rr(.3, .62)], [rr(.56, .86), rr(.18, .5)]];
+    return f => wave(f) + T * bunches.reduce((sum, [at, much]) => sum + much * Math.exp(-(((f - at) / .085) ** 2)), 0);
+  };
+  const drop = (x, side, joint, to, end) => {
+    const from = joint[1], leave = from === top ? from : from + bend * .9;
+    const arrive = to - bend * 1.1, span = arrive - leave;
+    // It wanders out and drifts back, never the same way twice.
+    const at = (f, near, far) => [x - side * T * rr(near, far) * room, leave + span * f];
+    return strand([joint, ...(from === top ? [] : [[x - side * T * .06, from + bend * 1.1]]),
+      at(.18, .35, .95), at(.42, -.08, .25), at(.66, .3, 1.05), at(.86, -.06, .2),
+      [x - side * T * .05, arrive + bend * .12], end], bunched(T * .7));
+  };
+  const drops = [], crossings = [], finals = [];
+  let side = 1, joint = [ax, top];
+  for (const next of keepOut.slice(1)) {
+    // The crossing tilts a little, arriving lower than it set off.
+    const y = next.top - T * 1.9, [x0, x1] = side > 0 ? [ax, bx] : [bx, ax];
+    const ya = y - T * .22, yb = y + T * .22;
+    const a = halfway(x0, ya, side, -1), b = halfway(x1, yb, -side, 1);
+    drops.push(drop(x0, side, joint, ya, a));
+    // Two uneven drapes with a lift between them, instead of one tidy swag.
+    const middle = [W / 2 + rr(-.45, .45) * T, y + rr(.04, .34) * T], thick = bunched(T * .74);
+    const arm = (node, x, level, inward, f0) => strand(
+      [node, [x + inward * bend, level + rr(-.08, .22) * T],
+        [mix([x + inward * bend, 0], [middle[0], 0], rr(.4, .66))[0], y + rr(.5, .86) * T], middle],
+      f => thick(f0 + f * .5 * (f0 ? -1 : 1)));
+    crossings.push({ nodes: [a, b], middle, halves: side > 0
+      ? [arm(a, x0, ya, side, 0), arm(b, x1, yb, -side, 1)]
+      : [arm(b, x1, yb, -side, 0), arm(a, x0, ya, side, 1)] });
+    side = -side;
+    joint = b;
+  }
+  if (more) {
+    // The last stretch runs on past the final list and flicks outward.
+    const x = side > 0 ? ax : bx, from = joint[1] - bend * turn;
+    const length = keepOut[keepOut.length - 1].bottom - from + T * .7;
+    const swell = bunched(T * .8), at = (dx, f) => [x - side * T * dx * room, from + length * f];
+    finals.push(strand([joint, [x - side * T * .06, from + bend * 1.1], at(rr(.3, .8), .42), at(rr(-.1, .15), .64),
+      at(rr(.3, .7), .86), at(1.05, .95)], f => swell(f) * (1 - .4 * f)));
+  }
+  const lines = [...wings, ...tails, ...halves, ...crossings.flatMap(c => c.halves), ...drops, ...finals];
+  const ends = [...wings, ...tails, ...finals];
+
+  // Their own random streams, and a box for every line of lettering, so the words stay clear.
+  const letters = [...main.querySelectorAll('h1, h2, li')].flatMap(lettering);
+  const borrow = (seed, work) => {
+    const blocks = keepOut, stream = R;
+    keepOut = letters;
+    R = rng(seed);
+    const result = work();
+    keepOut = blocks;
+    R = stream;
+    return result;
+  };
+  const hanging = [...wings, ...halves, ...crossings.flatMap(c => c.halves), ...finals, ...tails];
+  const moments = params.get('moments') === '0' ? [] : borrow(SEED * 5303, () => planMoments(lines, hanging,
+    [[ax, top], [bx, top], ...crossings.flatMap(c => c.nodes)],
+    [dip, ...crossings.map(c => c.middle)], T));
+  const reserved = moments.map(m => [m.x, m.y, m.half * 1.05]);
+  let frilled = 0;
+
+  for (const line of lines) line.least = T * .6;
+  for (const line of lines) mass(line, 6 * s, 12 * s, .34, 'rgba(80,56,28,.09)', 0);
+  for (const line of lines) mass(line, 0, 0, .19, MASS, .5);
+  greenery(lines, 0, .22, 1.02);
+  greenery(lines, 1, .29, .9);
+  for (const line of lines) vine(line, T);
+
+  // Tendrils curl off the vine, and each loose end gets a big one.
+  for (const line of lines)
+    for (let d = line.length * .15; d < line.length * .92; d += T * rr(1.5, 2.4)) {
+      const p = line.at(d), side = R() < .5 ? 1 : -1, out = p.a + side * Math.PI / 2;
+      const end = curl([p.x, p.y], p.a + side * rr(.6, 1.2), T * rr(.95, 1.4), side, 2.4 * s);
+      if (!end) continue;
+      const trinket = R();
+      if (trinket < .35) star(...end, rr(4.5, 8) * s, pick([4, 5, 7]));
+      else if (trinket < .6) for (let i = 1; i < 4; i++) {
+        const [x, y] = add(end, out, i * 6.5 * s);
+        if (clear(x, y, 5)) circle(x, y, (3.4 - i * .65) * s, i % 2 ? RED : INK);
+      }
+    }
+  for (const line of ends) {
+    const p = line.at(line.length), turn = p.x < W / 2 ? 1 : -1;
+    curl([p.x, p.y], p.a, T * 1.2, turn, 2.6 * s);
+    curl([p.x, p.y], p.a - turn * .7, T * .7, -turn, 1.8 * s);
+  }
+
+  if (params.get('frills') !== '0')
+    frilled = borrow(SEED * 6151, () => frills(lines, reserved, 2 + blocks * 4, T));
+
+  greenery(lines, 2, .42, .8);
+  // Cedar draws from its own random stream, so nothing else in the garland moves.
+  const shared = R;
+  R = rng(SEED * 3571);
+  trailCedar(lines, T, ends);
+  R = shared;
+
+  // The centrepiece claims its room first: holly behind one big spiral bauble.
+  const [mx, my] = dip;
+  holly(mx, my - T * .16, T * .52);
+  taken = [];
+  bauble(mx, my + T * .1, T * .33, 0);
+  for (const x of [ax, bx]) claim(x, top, T * .34);   // keep the bows uncovered
+  // Each crossing gets a smaller centrepiece of its own.
+  crossings.forEach(({ nodes, middle: [x, low] }, i) => {
+    const others = taken;
+    taken = [];
+    holly(x, low - T * .14, T * .42);
+    taken = [];
+    bauble(x, low + T * .07, T * .25, i % 2 ? 0 : 4);
+    taken = [...others, ...taken, ...nodes.map(([bx0, by0]) => [bx0, by0, T * .32])];
+  });
+
+  taken.push(...reserved);   // ornaments leave room for the moments
+  const full = p => p.t > T * .62;
+  // Visits points along the vine, with the spot just upstream where a stalk can join it.
+  const scatter = (gap, visit) => {
+    for (const line of lines)
+      for (let d = line.length * .94; d > T * .35; d -= T * gap * rr(.7, 1.3)) visit(line.at(d), line.at(d - T * .24));
+  };
+  const near = (p, spread) => add([p.x, p.y], p.a + Math.PI / 2, rr(-spread, spread) * p.t);
+
+  scatter(1.25, (p, root) => { if (full(p)) holly(...near(p, .26), p.t * rr(.34, .42), root); });
+  scatter(1.35, (p, root) => { if (full(p)) cone(...near(p, .3), p.t * rr(.42, .56), rr(-.7, .7), root); });
+  let style = R() * 7 | 0;
+  scatter(.95, (p, root) => {
+    const [x, y] = near(p, .3), r = p.t * rr(.16, .25);
+    if (p.t <= T * .55 || !bauble(x, y, r, style, null, root)) return;
+    style++;
+  });
+  scatter(1.15, (p, root) => { if (p.t > T * .5) berries(...near(p, .4), p.t * .048, root); });
+
+  // Bead strings loop across the front.
+  const along = (i, f) => halves[i].at(halves[i].length * f);
+  beads(along(0, .1), along(0, .82), T * .38, 3.9 * s);
+  beads(along(1, .82), along(1, .1), T * .34, 3.9 * s);
+
+  crossings.forEach(({ halves: [left, right] }) => {
+    beads(left.at(left.length * .12), left.at(left.length * .85), T * .26, 3.7 * s);
+    beads(right.at(right.length * .85), right.at(right.length * .12), T * .24, 3.7 * s);
+  });
+
+  // Ornaments dangling on their own strings.
+  for (const [line, f, drop, r] of [[halves[0], .3, .82, .17], [halves[0], .72, .62, .13], [halves[1], .46, .9, .18]]) {
+    const p = line.at(line.length * f);
+    bauble(p.x + rr(-5, 5), p.y + T * drop, T * r, style++, [p.x, p.y + p.t * .2]);
+  }
+  for (const line of ends) {
+    const p = line.at(line.length * .88);
+    bauble(p.x, p.y + T * .66, T * .15, style++, [p.x, p.y + p.t * .15]);
+  }
+  crossings.forEach(({ halves }, i) => {
+    const line = halves[i % 2], p = line.at(line.length * .5);
+    bauble(p.x, p.y + T * .72, T * .15, style++, [p.x, p.y + p.t * .2]);
+  });
+
+  bow(ax, top - T * .04, T / 108, 0);
+  bow(bx, top - T * .04, T / 118, .12);
+  crossings.forEach(({ nodes }) => {
+    const [left, right] = [...nodes].sort((p, q) => p[0] - q[0]);
+    // Each bow leans with its bend.
+    bow(left[0], left[1] - T * .02, T / 140, left === nodes[0] ? .22 : -.18);
+    bow(right[0], right[1] - T * .02, T / 140, right === nodes[0] ? -.12 : .28);
+  });
+
+  let grown = 0;
+  if (params.get('tendrils') !== '0') {
+    // Their own random stream, and a box for every line of lettering.
+    const blocks = keepOut, stream = R;
+    keepOut = [...main.querySelectorAll('h1, h2, li')].flatMap(lettering);
+    R = rng(SEED * 7919);
+    grown = tendrils([...(more ? [] : tails.slice(0, 1)), tails[tails.length - 1], ...drops, ...finals], T);
+    keepOut = blocks;
+    R = stream;
+  }
+
+  borrow(SEED * 8429, () => drawMoments(moments, T));
+
+  svg.setAttribute('width', W);
+  svg.setAttribute('height', H);
+  svg.innerHTML = marks.join('');
+  window.stats = { tendrils: grown, frills: frilled, moments: moments.map(m => m.name).join(' '), ms: Math.round(performance.now() - start), width: W, height: H, shapes: svg.querySelectorAll('path').length };
+}
+
+let resizing, width;
+addEventListener('resize', () => {
+  clearTimeout(resizing);
+  resizing = setTimeout(() => { if (innerWidth !== width) { width = innerWidth; draw(); } }, 200);
+});
+document.fonts.load('27px Hand').finally(() => { width = innerWidth; draw(); });
+</script>
+</html>

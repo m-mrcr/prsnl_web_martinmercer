@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- Four takes on the frills. Click a name to open one full size. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frill takes</title>
+<link rel="icon" href="data:,">
+<style>
+  body { margin: 0; padding: 12px; background: #4a4038; font: 15px/1.4 Georgia, serif; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 12px; }
+  a { display: block; padding: 0 0 4px; color: #f5eddc; }
+  .view { position: relative; overflow: hidden; aspect-ratio: 1100 / 1500; border-radius: 6px; background: #f5eddc; }
+  iframe { position: absolute; top: 0; left: 0; width: 1100px; height: 1500px; border: 0; transform-origin: 0 0; pointer-events: none; }
+</style>
+<main></main>
+<script>
+const takes = [
+  ['A. As it is now', ''],
+  ['B. Loop-the-loops', '?frill=loops'],
+  ['C. Lots of little ones', '?frill=many'],
+  ['D. Long and sweeping', '?frill=sweeping'],
+];
+const fit = new ResizeObserver(entries => entries.forEach(({ target, contentRect }) => {
+  target.firstChild.style.transform = `scale(${contentRect.width / 1100})`;
+}));
+for (const [name, query] of takes) {
+  const box = document.createElement('section');
+  box.innerHTML = `<a href="grow-frills.html${query}">${name}</a><div class="view"><iframe src="grow-frills.html${query}" title="${name}" scrolling="no"></iframe></div>`;
+  document.querySelector('main').append(box);
+  fit.observe(box.lastChild);
+}
+</script>
+</html>

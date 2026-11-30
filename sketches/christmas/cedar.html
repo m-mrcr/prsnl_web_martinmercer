@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- Four takes on the cedar, cropped to the left side. Click a name to open one full size. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cedar takes</title>
+<link rel="icon" href="data:,">
+<style>
+  body { margin: 0; padding: 12px; background: #4a4038; font: 15px/1.4 Georgia, serif; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 12px; }
+  a { display: block; padding: 0 0 4px; color: #f5eddc; }
+  .view { position: relative; overflow: hidden; aspect-ratio: 520 / 690; border-radius: 6px; background: #f5eddc; }
+  iframe { position: absolute; top: 0; left: 0; width: 1100px; height: 700px; border: 0; transform-origin: 0 0; pointer-events: none; }
+</style>
+<main></main>
+<script>
+const takes = [
+  ['Your blend', ''],
+  ['B. Bolder along the swag', '?cedar=bold'],
+  ['C. Finer and lacier', '?cedar=lacy'],
+  ['D. Long loose trails', '?cedar=trailing'],
+];
+const fit = new ResizeObserver(entries => entries.forEach(({ target, contentRect }) => {
+  target.firstChild.style.transform = `scale(${contentRect.width / 520}) translateX(-20px)`;
+}));
+for (const [name, query] of takes) {
+  const box = document.createElement('section');
+  box.innerHTML = `<a href="ink.html${query}">${name}</a><div class="view"><iframe src="ink.html${query}" title="${name}" scrolling="no"></iframe></div>`;
+  document.querySelector('main').append(box);
+  fit.observe(box.lastChild);
+}
+</script>
+</html>

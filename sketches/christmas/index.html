@@ -1,0 +1,302 @@
+<!doctype html>
+<!-- Weight study: a garland and a growing tree, drawn entirely by code.
+     No libraries, images or fonts. ?day=1..25 previews a day; arrow keys step. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Christmas</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: oklch(.17 .035 255); }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  /* Twinkle by fading three still layers: no script runs while they animate. */
+  .l { animation: glow 3.2s ease-in-out infinite alternate; }
+  .l + .l { animation-duration: 4.6s; animation-delay: -2s; }
+  .l + .l + .l { animation-duration: 6.1s; animation-delay: -4s; }
+  @keyframes glow { from { opacity: .4 } to { opacity: 1 } }
+  @media (prefers-reduced-motion: reduce) { .l { animation: none } }
+</style>
+<canvas role="img" aria-label="A garland with Christmas lights above an evergreen tree"></canvas>
+<canvas class="l"></canvas><canvas class="l"></canvas><canvas class="l"></canvas>
+<canvas></canvas>
+<script>
+const [base, ...layers] = document.querySelectorAll('canvas');
+const hover = layers.pop();
+const g = base.getContext('2d');
+const TAU = Math.PI * 2, SEED = 1225;
+const NEEDLES = ['oklch(.30 .045 190)', 'oklch(.43 .065 178)', 'oklch(.62 .075 168)'];
+const BULBS = ['255,190,95', '255,226,170', '255,135,95'];
+const BAUBLES = [[.52, .17, 27], [.76, .12, 80], [.88, .025, 240], [.52, .13, 262]];
+
+// mulberry32: the same seed always gives the same tree.
+const rng = a => () => {
+  a = a + 0x6D2B79F5 | 0;
+  let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t ^= t + Math.imul(t ^ t >>> 7, 61 | t);
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+};
+
+const clampDay = d => Math.min(25, Math.max(1, d | 0));
+const now = new Date();
+let day = clampDay(new URLSearchParams(location.search).get('day')
+  || (now.getMonth() === 11 ? now.getDate() : 1));
+let W, H, lights, tones, pointer;
+
+const sprites = BULBS.map(rgb => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d'), f = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  f.addColorStop(0, 'rgba(255,248,230,.95)');
+  f.addColorStop(.14, `rgba(${rgb},.75)`);
+  f.addColorStop(.4, `rgba(${rgb},.18)`);
+  f.addColorStop(1, `rgba(${rgb},0)`);
+  x.fillStyle = f;
+  x.fillRect(0, 0, 64, 64);
+  return c;
+});
+
+function line(pts, color, width) {
+  g.beginPath();
+  pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+  g.strokeStyle = color;
+  g.lineWidth = width;
+  g.stroke();
+}
+
+function disc(x, y, r, fill) {
+  g.beginPath();
+  g.arc(x, y, r, 0, TAU);
+  g.fillStyle = fill;
+  g.fill();
+}
+
+// One twig with needles, added to the path for its tone.
+function sprig(r, x, y, angle, len, tone) {
+  const p = tones[tone], n = Math.max(5, len / 3 | 0), bend = (r() - .5) * .8;
+  for (let i = 0; i < n; i++) {
+    const t = i / n, a = angle + bend * t;
+    const nx = x + Math.cos(a) * len / n, ny = y + Math.sin(a) * len / n;
+    const needle = len * .24 * (1 - t * .55) * (.7 + r() * .6);
+    p.moveTo(x, y);
+    p.lineTo(nx, ny);
+    for (const side of [-1, 1]) {
+      const na = a + side * (.6 + r() * .55);
+      p.moveTo(nx, ny);
+      p.lineTo(nx + Math.cos(na) * needle, ny + Math.sin(na) * needle);
+    }
+    x = nx;
+    y = ny;
+  }
+}
+
+// Strokes dark to light, so needles overlap with depth.
+function foliage(width, grow) {
+  tones = NEEDLES.map(() => new Path2D);
+  grow();
+  g.lineCap = 'round';
+  tones.forEach((p, i) => {
+    g.strokeStyle = NEEDLES[i];
+    g.lineWidth = width * (1.5 - i * .25);
+    g.stroke(p);
+  });
+}
+
+function bulb(x, y, size, r) {
+  const color = r() * 3 | 0;
+  disc(x, y, size * .09, `rgb(${BULBS[color]})`);
+  lights.push({ x, y, size, color });
+}
+
+function garland() {
+  const r = rng(SEED + 1), s = Math.min(1.25, Math.max(.6, Math.min(W, H) / 800));
+  const swags = Math.max(2, Math.round(W / 440)), span = W / swags;
+  const top = H * .025, sag = Math.min(H * .1, span * .26);
+  const at = x => { const u = ((x % span) + span) % span / span; return top + sag * 4 * u * (1 - u); };
+
+  foliage(1.1 * s, () => {
+    [[7, 62], [10, 48], [17, 34]].forEach(([gap, len], tone) => {
+      for (let x = -20; x < W + 20; x += gap * s) {
+        const along = Math.atan2(at(x + 3) - at(x - 3), 6) + (r() < .5 ? 0 : Math.PI);
+        sprig(r, x, at(x) + (r() - .5) * 18 * s, along + (r() - .5) * 2, len * s * (.6 + r() * .6), tone);
+      }
+      for (let k = 0; k <= swags; k++)
+        for (let i = 0; i < 14 - tone * 5; i++)
+          sprig(r, k * span + (r() - .5) * 24 * s, top + r() * 14 * s,
+            Math.PI / 2 + (r() - .5) * 1.7, (len + 20) * s * (.5 + r() * .8), tone);
+    });
+  });
+
+  const wire = [];
+  for (let x = 0; x <= W; x += 5) wire.push([x, at(x) + Math.sin(x / (24 * s)) * 13 * s]);
+  line(wire, 'oklch(.22 .03 180)', 1.4 * s);
+  for (let x = 24 * s; x < W; x += 46 * s)
+    bulb(x, at(x) + Math.sin(x / (24 * s)) * 13 * s + 4 * s, 62 * s, r);
+}
+
+function tree() {
+  const grown = .68 + .32 * Math.min(1, (day - 1) / 6);
+  const tall = Math.min(H * .66, W * 1.1) * grown, wide = tall * .64;
+  const u = tall / 560, cx = W / 2, floor = H * .955, tip = floor - tall;
+  const level = h => floor - tall * (.08 + .88 * h);
+  const reach = h => wide / 2 * (Math.pow(1 - h, .85) + .03);
+  const spots = [];
+
+  g.fillStyle = 'oklch(.28 .04 50)';
+  g.fillRect(cx - 11 * u, floor - tall * .2, 22 * u, tall * .2);
+
+  const r = rng(SEED + 2);
+  foliage(1.15 * u, () => {
+    for (let i = 0; i < 40; i++) {
+      const h = i / 40;
+      for (const side of [-1, 1, r() < .5 ? -.45 : .45]) {
+        const len = reach(h) * (.78 + r() * .34), y0 = level(h) - tall * .03;
+        const ex = cx + side * len, ey = y0 + len * .3 + (r() - .5) * 18 * u;
+        const steps = Math.max(3, len / (8 * u) | 0);
+        for (let k = 0; k <= steps; k++) {
+          const t = k / steps;
+          const x = cx + (ex - cx) * t, y = y0 + (ey - y0) * t + Math.sin(t * Math.PI) * len * .1;
+          const out = Math.atan2(len * .25, side * len);
+          const a = out + (k % 2 ? 1 : -1) * (.45 + r() * .65);
+          sprig(r, x, y, a, (17 + 24 * (1 - h)) * u * (.65 + r() * .6), r() * r() * 3 | 0);
+          if (t > .35 && r() < .3) spots.push([x, y + 6 * u]);
+        }
+      }
+    }
+    for (let i = 0; i < 60; i++)
+      sprig(r, cx + (r() - .5) * 8 * u, tip + r() * tall * .13,
+        -Math.PI / 2 + (r() - .5) * 2.6, (12 + r() * 22) * u, r() * 3 | 0);
+  });
+
+  const swoop = (h, drop) => t => [
+    cx + (t * 2 - 1) * reach(h) * .86,
+    level(h) + Math.sin(t * Math.PI) * tall * drop - (t - .5) * tall * .07,
+  ];
+  const trace = f => Array.from({ length: 41 }, (_, i) => f(i / 40));
+
+  // Each addition has its own random stream, so earlier ones never move.
+  if (day >= 21) [.08, .36, .64].forEach(h =>
+    line(trace(swoop(h + .07, .075)), 'oklch(.5 .15 25 / .9)', 7 * u));
+  if (day >= 22) [.2, .48, .76].forEach(h =>
+    trace(swoop(h, .045)).forEach(([x, y]) => disc(x, y, 2 * u, 'oklch(.82 .09 85)')));
+
+  const strands = Math.min(5, Math.max(0, day - 7)), lr = rng(SEED + 3);
+  for (let k = 0; k < strands; k++) {
+    const h = .04 + k * .19, f = swoop(h, .05), n = Math.max(3, reach(h) / (14 * u) | 0);
+    line(trace(f), 'oklch(.2 .03 180)', u);
+    for (let i = 0; i <= n; i++) {
+      const [x, y] = f(i / n);
+      bulb(x, y + 3 * u, 52 * u, lr);
+    }
+  }
+
+  const pr = rng(SEED + 4), placed = [];
+  const want = 5 * Math.min(8, Math.max(0, day - 12));
+  for (let tries = 0; placed.length < want && tries < 4000; tries++) {
+    const [x, y] = spots[pr() * spots.length | 0];
+    if (placed.some(([a, b]) => Math.hypot(a - x, b - y) < 30 * u)) continue;
+    placed.push([x, y]);
+    const [l, c, hue] = BAUBLES[pr() * BAUBLES.length | 0], rad = (6 + pr() * 6) * u;
+    const f = g.createRadialGradient(x - rad * .35, y - rad * .4, rad * .1, x, y, rad);
+    f.addColorStop(0, `oklch(.97 ${c / 4} ${hue})`);
+    f.addColorStop(.35, `oklch(${l} ${c} ${hue})`);
+    f.addColorStop(1, `oklch(${l * .5} ${c * .8} ${hue})`);
+    g.fillStyle = 'oklch(.7 .08 85)';
+    g.fillRect(x - 2 * u, y - rad - 3 * u, 4 * u, 4 * u);
+    disc(x, y, rad, f);
+  }
+
+  if (day >= 23) {
+    const fr = rng(SEED + 5);
+    for (let i = 0; i < 14; i++) {
+      const [x, y] = spots[fr() * spots.length | 0];
+      for (let a = 0; a < 3; a++) {
+        const dx = Math.cos(a * Math.PI / 3) * 7 * u, dy = Math.sin(a * Math.PI / 3) * 7 * u;
+        line([[x - dx, y - dy], [x + dx, y + dy]], 'oklch(.93 .02 240)', 1.3 * u);
+      }
+    }
+  }
+
+  if (day >= 24) {
+    const sr = rng(SEED + 6);
+    [[-.34, 62, 46], [-.2, 40, 66], [.17, 70, 38], [.33, 44, 52]].forEach(([at, w, h], i) => {
+      const x = cx + at * wide - w * u / 2, y = floor - h * u + 14 * u;
+      const [l, c, hue] = BAUBLES[i];
+      g.fillStyle = `oklch(${l} ${c} ${hue})`;
+      g.fillRect(x, y, w * u, h * u);
+      g.fillStyle = 'oklch(.9 .05 85)';
+      g.fillRect(x + w * u * .43, y, w * u * .14, h * u);
+      g.fillRect(x, y + h * u * .3, w * u, 5 * u);
+    });
+    for (let i = 0; i < 260; i++)
+      disc(sr() * W, sr() * H, .6 + sr() * 1.8, 'oklch(.95 .01 240 / .65)');
+  }
+
+  if (day >= 25) {
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5 - Math.PI / 2, d = (i % 2 ? 10 : 25) * u;
+      g.lineTo(cx + Math.cos(a) * d, tip + Math.sin(a) * d);
+    }
+    g.fillStyle = 'oklch(.9 .12 90)';
+    g.fill();
+    lights.push({ x: cx, y: tip, size: 190 * u, color: 1 });
+  }
+}
+
+function glow(ctx, { x, y, size, color }, scale = 1) {
+  const d = size * scale;
+  ctx.drawImage(sprites[color], x - d / 2, y - d / 2, d, d);
+}
+
+function draw() {
+  const start = performance.now();
+  W = innerWidth;
+  H = innerHeight;
+  const dpr = Math.min(2, devicePixelRatio);
+  base.width = W * dpr;
+  base.height = H * dpr;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Glows are soft, so their layers stay at 1x and use a quarter of the memory.
+  for (const c of [...layers, hover]) {
+    c.width = W;
+    c.height = H;
+  }
+  lights = [];
+  garland();
+  tree();
+  lights.forEach((l, i) => glow(layers[i % 3].getContext('2d'), l));
+  window.stats = { day, lights: lights.length, ms: Math.round(performance.now() - start) };
+}
+
+// The pointer brightens nearby bulbs. This only runs while it moves.
+function reach() {
+  const ctx = hover.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  if (pointer) for (const l of lights) {
+    const near = 1 - Math.hypot(l.x - pointer.x, l.y - pointer.y) / 170;
+    if (near <= 0) continue;
+    ctx.globalAlpha = near;
+    glow(ctx, l, 1 + near);
+  }
+  ctx.globalAlpha = 1;
+}
+
+let queued, resizing;
+const move = e => {
+  pointer = e;
+  queued ||= requestAnimationFrame(() => { queued = 0; reach(); });
+};
+addEventListener('pointermove', move);
+addEventListener('pointerdown', move);
+document.documentElement.addEventListener('pointerleave', () => move(null));
+addEventListener('keydown', e => {
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (step) { day = clampDay(day + step); draw(); reach(); }
+});
+addEventListener('resize', () => {
+  clearTimeout(resizing);
+  resizing = setTimeout(draw, 150);
+});
+draw();
+</script>
+</html>

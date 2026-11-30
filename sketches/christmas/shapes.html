@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- Four shapes of the ink study side by side. Click a letter to open one full size. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Garland shapes</title>
+<link rel="icon" href="data:,">
+<style>
+  body { margin: 0; padding: 12px; background: #2a2420; font: 15px/1.4 Georgia, serif; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; }
+  a { display: block; padding: 0 0 4px; color: #f5eddc; }
+  .view { position: relative; overflow: hidden; aspect-ratio: 1100 / 740; border-radius: 6px; background: #f5eddc; }
+  iframe { position: absolute; top: 0; left: 0; width: 1100px; height: 740px; border: 0; transform-origin: 0 0; pointer-events: none; }
+</style>
+<main></main>
+<script>
+const shapes = [
+  ['A. The even rhythm', '?uneven=.08'],
+  ['B. Slimmer all over', '?thick=.78&uneven=.08'],
+  ['C. Deeper pinches', '?thick=1.22&pinch=.62&uneven=.08'],
+  ['D. Looser and uneven (chosen)', ''],
+];
+const fit = new ResizeObserver(entries => entries.forEach(({ target, contentRect }) => {
+  target.firstChild.style.transform = `scale(${contentRect.width / 1100})`;
+}));
+for (const [name, query] of shapes) {
+  const box = document.createElement('section');
+  box.innerHTML = `<a href="ink-dense.html${query}">${name}</a><div class="view"><iframe src="ink-dense.html${query}" title="${name}" scrolling="no"></iframe></div>`;
+  document.querySelector('main').append(box);
+  fit.observe(box.lastChild);
+}
+</script>
+</html>
