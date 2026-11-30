@@ -2248,25 +2248,58 @@ function layOut() {
   }
 }
 
+// A narrow screen leaves no room to meander beside a long list, so the list is broken between
+// wishes into short passages, and the vine winds across at each break.
+function split(narrow, T) {
+  for (const list of main.querySelectorAll('section ul')) {
+    const items = [...list.children];
+    items.forEach(item => item.classList.remove('turn'));
+    if (!narrow) continue;
+    let tall = 0, count = 0;
+    items.forEach((item, i) => {
+      // At least two wishes either side of every break.
+      if (count >= 2 && tall > T * 3.8 && items.length - i >= 2) {
+        item.classList.add('turn');
+        tall = count = 0;
+      }
+      tall += item.offsetHeight;
+      count++;
+    });
+  }
+}
+
 function draw() {
   if (!main.querySelector('section')) return;   // no lists, nothing to grow around
   const start = performance.now();
   W = document.documentElement.clientWidth;
   s = Math.max(.64, Math.min(1.1, W / 1100));
   const T = 90 * s * THICK;   // thickness of the fullest parts
-  document.body.style.setProperty('--list', Math.min(360, W - T * 1.95) + 'px');
+  // A wide screen sets the wishes in two columns; a narrow one winds the vine through them.
+  const two = W >= 900;
+  document.body.classList.toggle('two', two);
+  document.body.style.setProperty('--list', Math.min(two ? 760 : 360, W - T * (two ? 3.6 : 1.95)) + 'px');
   T0 = T;
   const top = T * .95, sag = T * .82;
   main.style.paddingTop = top + sag + T * 1.12 + 'px';
   main.style.paddingBottom = T * 3 + 'px';
   main.style.setProperty('--gap', T * 3.6 + 'px');
+  main.style.setProperty('--turn', T * 2.5 + 'px');
+  split(!two, T);
   // The main growth stays out of one block per list; tendrils later slip between the lines.
-  keepOut = [...main.querySelectorAll('section')].map(section => {
-    const boxes = [...section.querySelectorAll(WORDS)].flatMap(lettering);
-    return {
-      left: Math.min(...boxes.map(b => b.left)), right: Math.max(...boxes.map(b => b.right)),
-      top: Math.min(...boxes.map(b => b.top)) - 3, bottom: Math.max(...boxes.map(b => b.bottom)) + 3,
-    };
+  keepOut = [...main.querySelectorAll('section')].flatMap(section => {
+    const passages = [[]];
+    for (const element of section.querySelectorAll(WORDS)) {
+      if (element.classList.contains('turn')) passages.push([]);
+      passages[passages.length - 1].push(element);
+    }
+    return passages.map((words, i) => {
+      const boxes = words.flatMap(lettering);
+      return {
+        left: Math.min(...boxes.map(b => b.left)), right: Math.max(...boxes.map(b => b.right)),
+        top: Math.min(...boxes.map(b => b.top)) - 3, bottom: Math.max(...boxes.map(b => b.bottom)) + 3,
+        within: i > 0,   // the crossing above it lies inside a list
+      };
+    });
   });
   H = Math.max(innerHeight, main.offsetHeight);
   R = rng(SEED * 977);
@@ -2330,17 +2363,19 @@ function draw() {
   let side = 1, joint = [ax, top];
   for (const next of keepOut.slice(1)) {
     // The crossing tilts a little, arriving lower than it set off.
-    const y = next.top - T * 1.9, [x0, x1] = side > 0 ? [ax, bx] : [bx, ax];
-    const ya = y - T * .22, yb = y + T * .22;
+    // A crossing within a list is drawn smaller, to fit between two wishes.
+    const k = next.within ? .66 : 1;
+    const y = next.top - T * (next.within ? 1.4 : 1.9), [x0, x1] = side > 0 ? [ax, bx] : [bx, ax];
+    const ya = y - T * .22 * k, yb = y + T * .22 * k;
     const a = halfway(x0, ya, side, -1), b = halfway(x1, yb, -side, 1);
     drops.push(drop(x0, side, joint, ya, a));
     // Two uneven drapes with a lift between them, instead of one tidy swag.
-    const middle = [W / 2 + rr(-.45, .45) * T, y + rr(.04, .34) * T], thick = bunched(T * .74);
+    const middle = [W / 2 + rr(-.45, .45) * T, y + rr(.04, .34) * T * k], thick = bunched(T * .74 * k);
     const arm = (node, x, level, inward, f0) => strand(
-      [node, [x + inward * bend, level + rr(-.08, .22) * T],
-        [mix([x + inward * bend, 0], [middle[0], 0], rr(.4, .66))[0], y + rr(.5, .86) * T], middle],
+      [node, [x + inward * bend, level + rr(-.08, .22) * T * k],
+        [mix([x + inward * bend, 0], [middle[0], 0], rr(.4, .66))[0], y + rr(.5, .86) * T * k], middle],
       f => thick(f0 + f * .5 * (f0 ? -1 : 1)));
-    crossings.push({ nodes: [a, b], middle, halves: side > 0
+    crossings.push({ nodes: [a, b], middle, k, halves: side > 0
       ? [arm(a, x0, ya, side, 0), arm(b, x1, yb, -side, 1)]
       : [arm(b, x1, yb, -side, 0), arm(a, x0, ya, side, 1)] });
     side = -side;
@@ -2425,12 +2460,12 @@ function draw() {
   bauble(mx, my + T * .1, T * .33, 0);
   for (const x of [ax, bx]) claim(x, top, T * .34);   // keep the bows uncovered
   // Each crossing gets a smaller centrepiece of its own.
-  crossings.forEach(({ nodes, middle: [x, low] }, i) => {
+  crossings.forEach(({ nodes, middle: [x, low], k }, i) => {
     const others = taken;
     taken = [];
-    holly(x, low - T * .14, T * .42);
+    holly(x, low - T * .14 * k, T * .42 * k);
     taken = [];
-    bauble(x, low + T * .07, T * .25, i % 2 ? 0 : 4);
+    bauble(x, low + T * .07 * k, T * .25 * k, i % 2 ? 0 : 4);
     taken = [...others, ...taken, ...nodes.map(([bx0, by0]) => [bx0, by0, T * .32])];
   });
 
@@ -2459,9 +2494,9 @@ function draw() {
   beads(along(0, .1), along(0, .82), T * .38, 3.9 * s);
   beads(along(1, .82), along(1, .1), T * .34, 3.9 * s);
 
-  crossings.forEach(({ halves: [left, right] }) => {
-    beads(left.at(left.length * .12), left.at(left.length * .85), T * .26, 3.7 * s);
-    beads(right.at(right.length * .85), right.at(right.length * .12), T * .24, 3.7 * s);
+  crossings.forEach(({ halves: [left, right], k }) => {
+    beads(left.at(left.length * .12), left.at(left.length * .85), T * .26 * k, 3.7 * s);
+    beads(right.at(right.length * .85), right.at(right.length * .12), T * .24 * k, 3.7 * s);
   });
 
   // Ornaments dangling on their own strings.
@@ -2475,20 +2510,20 @@ function draw() {
     const tie = [p.x, p.y + p.t * .15];
     movable('swing', tie, () => bauble(p.x, p.y + T * .66, T * .15, style++, tie));
   }
-  crossings.forEach(({ halves }, i) => {
+  crossings.forEach(({ halves, k }, i) => {
     const line = halves[i % 2], p = line.at(line.length * .5);
     const tie = [p.x, p.y + p.t * .2];
-    movable('swing', tie, () => bauble(p.x, p.y + T * .72, T * .15, style++, tie));
+    movable('swing', tie, () => bauble(p.x, p.y + T * .72 * k, T * .15 * k, style++, tie));
   });
 
   phase('bows');
   bow(ax, top - T * .04, T / 108, 0);
   bow(bx, top - T * .04, T / 118, .12);
-  crossings.forEach(({ nodes }) => {
+  crossings.forEach(({ nodes, k }) => {
     const [left, right] = [...nodes].sort((p, q) => p[0] - q[0]);
     // Each bow leans with its bend.
-    bow(left[0], left[1] - T * .02, T / 140, left === nodes[0] ? .22 : -.18);
-    bow(right[0], right[1] - T * .02, T / 140, right === nodes[0] ? -.12 : .28);
+    bow(left[0], left[1] - T * .02, T * k / 140, left === nodes[0] ? .22 : -.18);
+    bow(right[0], right[1] - T * .02, T * k / 140, right === nodes[0] ? -.12 : .28);
   });
 
   phase('reach');

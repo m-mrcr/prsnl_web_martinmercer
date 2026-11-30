@@ -40,8 +40,14 @@ const lists = await Promise.all(
 				))
 			}
 		</main>
+		<!-- Where the garland ends: a tree that changes each day of December. -->
+		<figure class="tree">
+			<canvas role="img" width="1152" height="640"></canvas>
+			<figcaption></figcaption>
+		</figure>
 		<script>
 			import "../scripts/garland.js";
+			import "../scripts/tree.js";
 		</script>
 	</body>
 </html>
@@ -71,6 +77,17 @@ const lists = await Promise.all(
 	/* a blank line between wishes in a file shouldn't change how they look */
 	section li p { display: contents; }
 	section > p { margin: .4em 0; text-align: center; }
+	/* The garland script chooses: two columns on a wide screen, or, on a narrow one, room between
+	   some wishes for the vine to wind across. */
+	body.two section ul { columns: 2; column-gap: 1.6em; }
+	body.two section li { break-inside: avoid; }
+	section li.turn { margin-top: var(--turn); }
+	/* the treetop rises into the space where the garland trails off */
+	.tree { position: relative; width: min(960px, 100%); margin: calc(-1 * min(14vw, 96px)) auto 0; padding-bottom: 48px; text-align: center; pointer-events: none; }
+	.tree canvas, .tree img { display: block; width: 100%; height: auto; opacity: 0; transition: opacity 1.4s; }
+	.tree.ready canvas, .tree.ready img { opacity: 1; }
+	.tree figcaption { min-height: 1.35em; color: #b8261f; font-size: 1.15em; }
+	@media (prefers-reduced-motion: reduce) { .tree canvas, .tree img { transition: none; } }
 	main a { color: inherit; text-decoration: underline; text-decoration-color: #b8261f; text-decoration-thickness: 1px; text-underline-offset: .16em; }
 	main a:hover, main a:focus-visible { color: #b8261f; }
 </style>
