@@ -25,7 +25,7 @@
       C 430.900,758.650 371.035,808.000 294.285,808.000
       Z"/></defs>
   <rect x="179" y="16" width="1100" height="1100" rx="240" fill="#FFFCF0"/>
-  <g transform="translate(729 565.5) scale(1.04 1.04) translate(-729 -565.5)">
+  <g transform="translate(729 565.5) scale(0.84 0.84) translate(-729 -565.5)">
     <g transform="translate(672 596) scale(0.95 1.07) translate(-672 -596)">
     <use xlink:href="#ml" transform="translate(113.684 -50.467)" fill="#8b7ec8"/>
     <use xlink:href="#ml" transform="translate(94.737 -42.056)" fill="#4385be"/>
@@ -62,7 +62,7 @@
       C 430.900,758.650 371.035,808.000 294.285,808.000
       Z"/></defs>
   <rect x="179" y="16" width="1100" height="1100" rx="240" fill="#100F0F"/>
-  <g transform="translate(729 565.5) scale(1.04 1.04) translate(-729 -565.5)">
+  <g transform="translate(729 565.5) scale(0.84 0.84) translate(-729 -565.5)">
     <g transform="translate(672 596) scale(0.95 1.07) translate(-672 -596)">
     <use xlink:href="#md" transform="translate(113.684 -50.467)" fill="#8b7ec8"/>
     <use xlink:href="#md" transform="translate(94.737 -42.056)" fill="#4385be"/>
