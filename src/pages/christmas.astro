@@ -1,4 +1,5 @@
 ---
+import BrandHead from "../components/BrandHead.astro";
 import { getCollection, render } from "astro:content";
 
 const heading = "2026 Christmas List";
@@ -16,7 +17,7 @@ const lists = await Promise.all(
 		<meta name="robots" content="noindex" />
 		<meta name="color-scheme" content="light" />
 		<meta name="generator" content={Astro.generator} />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<BrandHead />
 		<title>{heading} | Martin Mercer</title>
 	</head>
 	<body>

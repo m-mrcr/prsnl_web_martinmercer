@@ -1,4 +1,5 @@
 ---
+import BrandHead from "../components/BrandHead.astro";
 import { fonts } from "../data/fonts.js";
 
 // Declaring a font doesn't download it; the browser only fetches the one
@@ -19,6 +20,7 @@ const fontNames = fonts.map(({ name }) => name);
 		<meta http-equiv="X-UA-Compatible" content="IE=edge" />
 		<meta name="viewport" content="width=device-width" />
 		<meta name="generator" content={Astro.generator} />
+		<BrandHead />
 		<style is:inline set:html={fontFaces}></style>
 		<script is:inline define:vars={{ fontNames }}>
 			// Pick the heading font before the page paints so it never flashes.

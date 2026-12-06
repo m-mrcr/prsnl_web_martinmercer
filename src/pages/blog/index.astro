@@ -1,8 +1,10 @@
 ---
+import BrandHead from "../../components/BrandHead.astro";
 import { getCollection } from 'astro:content';
 const posts = await getCollection('blog');
 ---
 <head>
+  <BrandHead />
   <title>Blog | Martin Mercer</title>
 </head>
 
