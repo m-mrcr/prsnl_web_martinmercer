@@ -1,4 +1,5 @@
 ---
+import BrandHead from "../../components/BrandHead.astro";
 import { getCollection, getEntryBySlug } from 'astro:content';
 
 export async function getStaticPaths() {
@@ -12,6 +13,7 @@ if (!post) throw new Error(`Post not found: ${slug}`);
 ---
 
 <head>
+  <BrandHead />
   <title>{post.data.title} | Blog | Martin Mercer</title>
 </head>
 <article>
