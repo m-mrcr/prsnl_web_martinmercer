@@ -17,5 +17,5 @@ order: 1
 - [maamgic 4" Stretch Shorts](https://www.amazon.com/dp/B0BTT3478F?th=1&psc=1) *Dusty Rose Or Salmon*
 - [maamgic 4” Swim Trunks Men with Compression Liner](https://www.amazon.com/dp/B0BX953GZZ) *Medium, in Green Leaf, Black Pink, or Army Green*
 - [Teva Hurricane XLT3 Sandals](https://www.zappos.com/p/mens-teva-hurricane-xlt3-black/product/10028272/color/3) *Black, Size 9*
-- [Barbour Classic Bedale Waxed Jacket](https://www.barbour.com/us/classic-bedale%C2%AE-waxed-jacket-MWX0010OL71.html) *Classic Olive • Size To Be Confirmed*
+- [Barbour Ashby Waxed Jacket](https://www.barbour.com/us/ashby-waxed-jacket-MWX0339OL71.html) *Olive, Medium / 36 • Second choice: [Classic Bedale](https://www.barbour.com/us/classic-bedale%C2%AE-waxed-jacket-MWX0010OL71.html), also Olive*
 - [Bonobos Jetsetter Super 120s Italian Wool Blazer](https://bonobos.com/products/jetsetter-super-120s-italian-wool-blazer-1?color=Charcoal) *Charcoal, Approximately 40S*
