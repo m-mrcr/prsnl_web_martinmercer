@@ -5,8 +5,8 @@ title: "Clothing & Accessories"
 order: 1
 ---
 - [Handker Artist-Designed Bandana](https://handkerbandanas.com/collections/original-22-bandanas) *Any But The Henri!*
-- [J.Crew Slim Broken-In T-Shirt](https://www.jcrew.com/p/AG008?fit=Slim) *Forest Green, Medium*
-- [Gap Everyday T-Shirt](https://www.gap.com/browse/product.do?pid=440775002) *Burgundy Or Plum, Medium*
+- [J.Crew Slim Broken-In T-Shirt](https://www.jcrew.com/p/mens/categories/clothing/tshirts-and-polos/t-shirts/slim-broken-in-t-shirt/CI156?fit=Slim&color_name=jcrew-green) *J.Crew Green, Medium*
+- [Gap Classic T-Shirt](https://www.gap.com/browse/product.do?pid=440775002) *Tuscan Red, Medium*
 - [Gap Corduroy Shirt Jacket](https://www.gap.com/browse/product.do?pid=909185022&vid=REGULAR&searchText=Big%20shirt%20men) *Solid Color, Medium*
 - [COS Cable-Knit Cotton-Linen Polo Shirt](https://www.cos.com/en-us/men/menswear/poloshirts/shortsleeves/product/cable-knit-cotton-linen-polo-shirt-dark-green-1342029001) *Dark Green, Medium*
 - [Gap Relaxed Shaker Sweater](https://www.gap.com/browse/product.do?pid=907278042&vid=1&searchText=shaker%20sweater#pdp-page-content) *Terra Brown, Medium • 100% Cotton*
