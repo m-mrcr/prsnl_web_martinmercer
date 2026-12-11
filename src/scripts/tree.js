@@ -1,5 +1,5 @@
 // Puts today's tree at the end of the list page. ?day=1..25 previews another day.
-const holder = document.querySelector('.tree'), caption = holder.querySelector('figcaption');
+const holder = document.querySelector('.tree');
 let canvas = holder.querySelector('canvas'), screen, asked = 0;
 
 // Today's tree in December, the finished one through January, the little fir the rest of the year.
@@ -28,7 +28,6 @@ function draw() {
       canvas.replaceWith(picture);
       canvas = picture;
     }
-    caption.textContent = `December ${data.day} \u00b7 ${data.caption}`;
     holder.classList.add('ready');
   };
   asked = needed();
