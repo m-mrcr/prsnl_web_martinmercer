@@ -1,24 +1,25 @@
 ---
-import BrandHead from "../../components/BrandHead.astro";
-import { getCollection, getEntryBySlug } from 'astro:content';
+import BlogLayout from "../../layouts/BlogLayout.astro";
+import { getCollection, render } from "astro:content";
+import { formatDate } from "../../scripts/format-date.js";
 
 export async function getStaticPaths() {
-  const posts = await getCollection('blog');
-  return posts.map(post => ({ params: { slug: post.slug } }));
+	const posts = await getCollection("blog");
+	return posts.map((post) => ({ params: { slug: post.slug }, props: { post } }));
 }
 
-const { slug } = Astro.params;
-const post = await getEntryBySlug('blog', slug);
-if (!post) throw new Error(`Post not found: ${slug}`);
+const { post } = Astro.props;
+const { Content } = await render(post);
 ---
 
-<head>
-  <BrandHead />
-  <title>{post.data.title} | Blog | Martin Mercer</title>
-</head>
-<article>
-  <h1>{post.data.title}</h1>
-  <p><em>{post.data.date.toLocaleDateString()}</em></p>
-  <p>{post.data.description}</p>
-  {post.body}
-</article>
+<BlogLayout title={`${post.data.title} | Blog | Martin Mercer`}>
+	<article>
+		<h1>{post.data.title}</h1>
+		<p class="meta">
+			<time datetime={post.data.date.toISOString().slice(0, 10)}>{formatDate(post.data.date)}</time>
+		</p>
+		<p class="lede">{post.data.description}</p>
+		<Content />
+	</article>
+	<p class="meta"><a href="/blog/">← All posts</a></p>
+</BlogLayout>

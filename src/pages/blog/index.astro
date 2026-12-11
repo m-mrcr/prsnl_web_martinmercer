@@ -1,20 +1,30 @@
 ---
-import BrandHead from "../../components/BrandHead.astro";
-import { getCollection } from 'astro:content';
-const posts = await getCollection('blog');
----
-<head>
-  <BrandHead />
-  <title>Blog | Martin Mercer</title>
-</head>
+import BlogLayout from "../../layouts/BlogLayout.astro";
+import { getCollection } from "astro:content";
+import { formatDate } from "../../scripts/format-date.js";
 
-<h1>Blog</h1>
-<ul>
-  {posts.map(post => (
-    <li>
-      <a href={"/blog/" + post.slug}>{post.data.title}</a>
-      <span> — {post.data.date}</span>
-      <p>{post.data.description}</p>
-    </li>
-  ))}
-</ul>
+const posts = (await getCollection("blog")).sort(
+	(a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
+);
+---
+
+<BlogLayout title="Blog | Martin Mercer">
+	<h1>Blog</h1>
+	<ul class="posts">
+		{posts.map((post) => (
+			<li>
+				<a href={`/blog/${post.slug}/`}>{post.data.title}</a>
+				<time datetime={post.data.date.toISOString().slice(0, 10)}>{formatDate(post.data.date)}</time>
+				<p>{post.data.description}</p>
+			</li>
+		))}
+	</ul>
+</BlogLayout>
+
+<style>
+	.posts { list-style: none; padding: 0; margin: 0; }
+	.posts li + li { margin-top: 1.8em; }
+	.posts a { font-size: 1.2em; }
+	.posts time { display: block; }
+	.posts p { margin: .3em 0 0; }
+</style>

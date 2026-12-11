@@ -1,0 +1,44 @@
+---
+// Shared shell for the blog pages. The homepage's public/style.css is built
+// for one centered, unscrollable heading, so the blog has its own styles here.
+import BrandHead from "../components/BrandHead.astro";
+
+interface Props {
+	title: string;
+}
+const { title } = Astro.props;
+---
+
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width" />
+		<title>{title}</title>
+		<BrandHead />
+	</head>
+	<body>
+		<main>
+			<slot />
+		</main>
+	</body>
+</html>
+
+<style is:global>
+	@font-face { font-family: "Pattaya"; src: url(/fonts/pattaya-latin-400.woff2) format("woff2"); font-display: swap; }
+	:root { color-scheme: light dark; --bg: #fbf8f2; --text: #1d1a17; --muted: #6b625a; --accent: #b8261f; }
+	@media (prefers-color-scheme: dark) {
+		:root { --bg: #131110; --text: #ece6dd; --muted: #a39a90; --accent: #f07a6a; }
+	}
+	html, body { margin: 0; background: var(--bg); color: var(--text); }
+	body { font: 19px/1.6 Georgia, "Times New Roman", serif; }
+	main { max-width: 38rem; margin: 0 auto; padding: 3rem 1.25rem 5rem; }
+	h1 { font: 400 2.6em/1.15 "Pattaya", cursive; margin: 0 0 .4em; }
+	h2, h3 { line-height: 1.25; margin: 1.6em 0 .5em; }
+	a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: .16em; }
+	a:hover, a:focus-visible { color: var(--accent); }
+	time, .meta { color: var(--muted); font-size: .9em; }
+	img { max-width: 100%; height: auto; }
+	pre { overflow-x: auto; padding: 1em; background: color-mix(in srgb, var(--text) 7%, transparent); border-radius: 6px; }
+	code { font-size: .88em; }
+	blockquote { margin: 1.2em 0; padding-left: 1em; border-left: 3px solid var(--accent); color: var(--muted); }
+</style>
